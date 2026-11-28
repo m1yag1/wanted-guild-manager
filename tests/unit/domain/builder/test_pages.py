@@ -32,3 +32,23 @@ async def test_no_page_until_it_is_built(settings: Settings, tmp_path: Path) -> 
         page = await client.get("/builder/")
 
     assert page.status_code == 404
+
+
+@pytest.mark.anyio
+async def test_the_page_is_always_rechecked_but_its_hashed_files_are_kept(
+    settings: Settings, tmp_path: Path
+) -> None:
+    """After a deploy, browsers must load the new page, not a cached old one."""
+    (tmp_path / "index.html").write_text("<div id=root></div>")
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "index-abc123.js").write_text("console.log(1)")
+    app = create_app(attrs.evolve(settings, web_dir=tmp_path))
+
+    async with AsyncTestClient(app) as client:
+        page = await client.get("/builder/")
+        script = await client.get("/builder/assets/index-abc123.js")
+
+    assert page.headers["cache-control"] == "no-cache"
+    kept = set(script.headers["cache-control"].split(", "))
+    assert kept == {"public", "max-age=31536000", "immutable"}
+    assert script.text == "console.log(1)"
