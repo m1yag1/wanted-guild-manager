@@ -5,10 +5,9 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from advanced_alchemy.repository import SQLAlchemyAsyncRepository
 from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
 from attrs import frozen
-from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from wgm.db.models import (
     DEFAULT_CLOSE_MINUTES,
@@ -16,10 +15,19 @@ from wgm.db.models import (
     EventType,
     GuildSettings,
     MemberClass,
+    SharkFact,
     Signup,
     SignupAction,
     SignupChange,
     SignupStatus,
+)
+from wgm.domain.events.repositories import (
+    EventRepository,
+    EventTypeRepository,
+    GuildSettingsRepository,
+    MemberClassRepository,
+    SharkFactRepository,
+    SignupChangeRepository,
 )
 
 TYPE_LENGTH = 32
@@ -129,35 +137,44 @@ def reschedule(event: Event, new: NewTimes, zone: ZoneInfo, now: datetime) -> No
         event.closed_post_at = None
 
 
-class EventService(SQLAlchemyAsyncRepositoryService[Event]):
-    """Stores and finds events."""
+class EventService(SQLAlchemyAsyncRepositoryService[Event, EventRepository]):
+    """Event rules: answers, classes, the roster history."""
 
-    class Repo(SQLAlchemyAsyncRepository[Event]):
-        """Event data access."""
+    repository_type = EventRepository
 
-        model_type = Event
+    @property
+    def _history(self) -> SignupChangeRepository:
+        return SignupChangeRepository(session=self.repository.session)
 
-    repository_type = Repo
+    @property
+    def _classes(self) -> MemberClassRepository:
+        return MemberClassRepository(session=self.repository.session)
 
     async def upcoming(
         self, guild_id: str, now: datetime, *, cancelled: bool = False
     ) -> list[Event]:
-        """Events in a server that have not started, soonest first.
+        """Events in a server that have not started, soonest first."""
+        return await self.repository.upcoming(guild_id, now, cancelled=cancelled)
 
-        Deleted events are never included, and cancelled ones only on request.
-        """
-        statement = (
-            select(Event)
-            .where(
-                Event.guild_id == guild_id,
-                Event.starts_at > now,
-                Event.deleted_at.is_(None),
-            )
-            .order_by(Event.starts_at)
-        )
-        if not cancelled:
-            statement = statement.where(Event.cancelled_at.is_(None))
-        return list(await self.repository.get_many(statement=statement))
+    async def due_to_lock(self, now: datetime) -> list[Event]:
+        """Posted events whose sign-ups have closed but whose post still has buttons."""
+        return await self.repository.due_to_lock(now)
+
+    async def class_counts(self, guild_id: str, role: str) -> dict[str, int]:
+        """How often this server's members brought each class in a role."""
+        return await self.repository.class_counts(guild_id, role)
+
+    async def find(self, event_id: UUID) -> Event | None:
+        """An event by ID, with its sign ups. Deleted events aren't found."""
+        return await self.get_one_or_none(id=event_id, deleted_at=None)
+
+    async def in_guild(self, event_id: str, guild_id: str) -> Event | None:
+        """An event in this server by its ID as text, or None."""
+        try:
+            found = await self.find(UUID(event_id))
+        except ValueError:
+            return None
+        return found if found and found.guild_id == guild_id else None
 
     def signup(self, event: Event, user_id: str) -> Signup | None:
         """A member's current answer for an event, if any."""
@@ -186,7 +203,18 @@ class EventService(SQLAlchemyAsyncRepositoryService[Event]):
             await self._use_class(event, current, answer.class_name)
         current.reason = answer.reason
         current.changed_by, current.late = answer.by, late
-        self._log(event, current, action, answer.by, late)
+        await self._log(event, current, action, answer.by, late)
+        return await self.update(event)
+
+    async def remove_answer(
+        self, event: Event, user_id: str, by: str, now: datetime
+    ) -> Event:
+        """Take a member off the roster and log it. Does nothing if not on it."""
+        current = self.signup(event, user_id)
+        if current is not None:
+            event.signups.remove(current)
+            late = now >= (event.closes_at or event.starts_at)
+            await self._log(event, current, SignupAction.REMOVED, by, late)
         return await self.update(event)
 
     async def set_class(self, event: Event, signup: Signup, class_name: str) -> Event:
@@ -194,19 +222,29 @@ class EventService(SQLAlchemyAsyncRepositoryService[Event]):
         await self._use_class(event, signup, class_name)
         return await self.update(event)
 
+    async def last_class(self, guild_id: str, user_id: str, role: str) -> str | None:
+        """The class a member last confirmed for a role in this server."""
+        found = await self._classes.get_one_or_none(
+            guild_id=guild_id, user_id=user_id, role=role
+        )
+        return found.class_name if found else None
+
+    async def last_reason(self, event: Event, user_id: str) -> str | None:
+        """The member's most recent Not attending reason for this event."""
+        return await self._history.last_reason(event.id, user_id)
+
+    async def history(self, event: Event) -> list[SignupChange]:
+        """Every roster change for an event, oldest first."""
+        return await self._history.for_event(event.id)
+
     async def _use_class(self, event: Event, signup: Signup, class_name: str) -> None:
         signup.class_name = class_name
         role = signup.role or ""
-        session = self.repository.session
-        remembered = await session.scalar(
-            select(MemberClass).where(
-                MemberClass.guild_id == event.guild_id,
-                MemberClass.user_id == signup.user_id,
-                MemberClass.role == role,
-            )
+        remembered = await self._classes.get_one_or_none(
+            guild_id=event.guild_id, user_id=signup.user_id, role=role
         )
         if remembered is None:
-            session.add(
+            await self._classes.add(
                 MemberClass(
                     guild_id=event.guild_id,
                     user_id=signup.user_id,
@@ -217,44 +255,7 @@ class EventService(SQLAlchemyAsyncRepositoryService[Event]):
         else:
             remembered.class_name = class_name
 
-    async def last_class(self, guild_id: str, user_id: str, role: str) -> str | None:
-        """The class a member last confirmed for a role in this server."""
-        found: str | None = await self.repository.session.scalar(
-            select(MemberClass.class_name).where(
-                MemberClass.guild_id == guild_id,
-                MemberClass.user_id == user_id,
-                MemberClass.role == role,
-            )
-        )
-        return found
-
-    async def class_counts(self, guild_id: str, role: str) -> dict[str, int]:
-        """How often this server's members brought each class in a role."""
-        statement = (
-            select(Signup.class_name, func.count())
-            .join(Event)
-            .where(
-                Event.guild_id == guild_id,
-                Signup.role == role,
-                Signup.class_name.is_not(None),
-            )
-            .group_by(Signup.class_name)
-        )
-        rows = await self.repository.session.execute(statement)
-        return {str(name): int(count) for name, count in rows.all()}
-
-    async def remove_answer(
-        self, event: Event, user_id: str, by: str, now: datetime
-    ) -> Event:
-        """Take a member off the roster and log it. Does nothing if not on it."""
-        current = self.signup(event, user_id)
-        if current is not None:
-            event.signups.remove(current)
-            late = now >= (event.closes_at or event.starts_at)
-            self._log(event, current, SignupAction.REMOVED, by, late)
-        return await self.update(event)
-
-    def _log(
+    async def _log(
         self,
         event: Event,
         signup: Signup,
@@ -263,7 +264,7 @@ class EventService(SQLAlchemyAsyncRepositoryService[Event]):
         late: bool,  # noqa: FBT001
     ) -> None:
         removed = action is SignupAction.REMOVED
-        self.repository.session.add(
+        await self._history.add(
             SignupChange(
                 event_id=event.id,
                 user_id=signup.user_id,
@@ -277,63 +278,13 @@ class EventService(SQLAlchemyAsyncRepositoryService[Event]):
             )
         )
 
-    async def last_reason(self, event: Event, user_id: str) -> str | None:
-        """The member's most recent Not attending reason for this event."""
-        found: str | None = await self.repository.session.scalar(
-            select(SignupChange.reason)
-            .where(
-                SignupChange.event_id == event.id,
-                SignupChange.user_id == user_id,
-                SignupChange.reason.is_not(None),
-            )
-            .order_by(SignupChange.created_at.desc())
-            .limit(1)
-        )
-        return found
 
-    async def history(self, event: Event) -> list[SignupChange]:
-        """Every roster change for an event, oldest first."""
-        statement = (
-            select(SignupChange)
-            .where(SignupChange.event_id == event.id)
-            .order_by(SignupChange.created_at)
-        )
-        result = await self.repository.session.execute(statement)
-        return list(result.scalars())
-
-    async def find(self, event_id: UUID) -> Event | None:
-        """An event by ID, with its sign ups. Deleted events aren't found."""
-        return await self.get_one_or_none(id=event_id, deleted_at=None)
-
-    async def in_guild(self, event_id: str, guild_id: str) -> Event | None:
-        """An event in this server by its ID as text, or None."""
-        try:
-            found = await self.find(UUID(event_id))
-        except ValueError:
-            return None
-        return found if found and found.guild_id == guild_id else None
-
-    async def due_to_lock(self, now: datetime) -> list[Event]:
-        """Posted events whose sign-ups have closed but whose post still has buttons."""
-        statement = select(Event).where(
-            func.coalesce(Event.closes_at, Event.starts_at) <= now,
-            Event.closed_post_at.is_(None),
-            Event.message_id.is_not(None),
-            Event.cancelled_at.is_(None),
-            Event.deleted_at.is_(None),
-        )
-        return list(await self.repository.get_many(statement=statement))
-
-
-class GuildSettingsService(SQLAlchemyAsyncRepositoryService[GuildSettings]):
+class GuildSettingsService(
+    SQLAlchemyAsyncRepositoryService[GuildSettings, GuildSettingsRepository]
+):
     """Stores per-server settings."""
 
-    class Repo(SQLAlchemyAsyncRepository[GuildSettings]):
-        """Guild settings data access."""
-
-        model_type = GuildSettings
-
-    repository_type = Repo
+    repository_type = GuildSettingsRepository
 
     async def for_guild(self, guild_id: str) -> GuildSettings:
         """A server's settings, with defaults if never changed."""
@@ -365,43 +316,27 @@ def _named(types: list[EventType], typed: str) -> EventType | None:
     return next((kind for kind in types if kind.name.casefold() == wanted), None)
 
 
-class EventTypeService(SQLAlchemyAsyncRepositoryService[EventType]):
+class EventTypeService(
+    SQLAlchemyAsyncRepositoryService[EventType, EventTypeRepository]
+):
     """Each server's kinds of event. Removing one archives it."""
 
-    class Repo(SQLAlchemyAsyncRepository[EventType]):
-        """Event type data access."""
-
-        model_type = EventType
-
-    repository_type = Repo
+    repository_type = EventTypeRepository
 
     async def _all(self, guild_id: str) -> list[EventType]:
         """Every type the server has had, archived ones too, oldest first.
 
         A server that has never had any gets a copy of the starter rows.
         """
-        found = await self._of(guild_id)
+        found = await self.repository.owned_by(guild_id)
         if not found:
-            starters = await self._of(None)
+            starters = await self.repository.owned_by(None)
             found = list(
                 await self.create_many(
                     [EventType(guild_id=guild_id, name=t.name) for t in starters]
                 )
             )
         return found
-
-    async def _of(self, guild_id: str | None) -> list[EventType]:
-        owner = (
-            EventType.guild_id.is_(None)
-            if guild_id is None
-            else EventType.guild_id == guild_id
-        )
-        statement = (
-            select(EventType)
-            .where(owner)
-            .order_by(EventType.created_at, EventType.name)
-        )
-        return list(await self.repository.get_many(statement=statement))
 
     async def listed(self, guild_id: str) -> list[EventType]:
         """The server's current kinds of event."""
@@ -455,3 +390,30 @@ class EventTypeService(SQLAlchemyAsyncRepositoryService[EventType]):
                 EventType(guild_id=guild_id, name=name, archived_at=now)
             )
         return found
+
+
+class SharkFactService(
+    SQLAlchemyAsyncRepositoryService[SharkFact, SharkFactRepository]
+):
+    """Shark facts for posts without a description. 🦈"""
+
+    repository_type = SharkFactRepository
+
+    async def pick(self) -> SharkFact | None:
+        """A random fact for a new event, or None if there are none."""
+        return await self.repository.random()
+
+
+class EventServices:
+    """The event plugin's services, sharing one database session.
+
+    Built once per interaction (see `CommandContext.services`) or per job run.
+    Advanced Alchemy 1.13 adds `ServiceGroup` for this; it isn't stable yet.
+    """
+
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+        self.events = EventService(session=session)
+        self.types = EventTypeService(session=session)
+        self.guilds = GuildSettingsService(session=session)
+        self.facts = SharkFactService(session=session)

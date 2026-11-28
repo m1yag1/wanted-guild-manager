@@ -45,6 +45,16 @@ class CommandContext:
     session: AsyncSession
     now: datetime
     plugins: "Plugins"
+    _groups: dict[type[Any], Any] = field(factory=dict, init=False, eq=False)
+
+    def services[G](self, group: Callable[[AsyncSession], G]) -> G:
+        """A plugin's group of services on this interaction's session.
+
+        Each group is built once per interaction, such as `EventServices`.
+        """
+        if group not in self._groups:
+            self._groups[group] = group(self.session)  # type: ignore[index]
+        return self._groups[group]  # type: ignore[index, no-any-return]
 
     @property
     def guild_id(self) -> str:

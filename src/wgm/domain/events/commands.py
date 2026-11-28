@@ -34,30 +34,17 @@ from wgm.domain.events.services import (
     MAX_CLOSE_MINUTES,
     Answer,
     EventInputError,
-    EventService,
-    EventTypeService,
-    GuildSettingsService,
+    EventServices,
     NewTimes,
     closing_time,
     parse_start,
     reschedule,
 )
-from wgm.domain.events.sharks import shark_fact
 
 
-def events(ctx: CommandContext) -> EventService:
-    """Event storage in this interaction's database session."""
-    return EventService(session=ctx.session)
-
-
-def types(ctx: CommandContext) -> EventTypeService:
-    """Event types in this interaction's database session."""
-    return EventTypeService(session=ctx.session)
-
-
-def guilds(ctx: CommandContext) -> GuildSettingsService:
-    """Server settings in this interaction's database session."""
-    return GuildSettingsService(session=ctx.session)
+def services(ctx: CommandContext) -> EventServices:
+    """The event plugin's services for this interaction."""
+    return ctx.services(EventServices)
 
 
 def _minutes(name: str, description: str, *, required: bool) -> dict[str, Any]:
@@ -79,27 +66,27 @@ async def post_event(ctx: CommandContext, event: Event) -> InteractionResponse:
 
     The post goes in the server's event channel, or where the command ran.
     """
-    configured = (await guilds(ctx).for_guild(ctx.guild_id)).event_channel_id
+    configured = (await services(ctx).guilds.for_guild(ctx.guild_id)).event_channel_id
     channel_id = configured or ctx.interaction.channel_id or ""
-    event = await events(ctx).create(event)
+    event = await services(ctx).events.create(event)
     try:
         message_id = await ctx.discord.post_message(
             channel_id, post_components(event, ctx.now)
         )
     except DiscordApiError:
-        await events(ctx).delete(event.id)
+        await services(ctx).events.delete(event.id)
         report = (await check(ctx, channel_id)).report()
         return private_reply(
             f"I couldn't post in <#{channel_id}>, so the event wasn't created.\n\n"
             f"{report}"
         )
     event.channel_id, event.message_id = channel_id, message_id
-    await events(ctx).update(event)
+    await services(ctx).events.update(event)
     return private_reply(f"Posted **{event.title}** in <#{channel_id}>.")
 
 
 async def _create(ctx: CommandContext, values: dict[str, Any]) -> InteractionResponse:
-    settings = await guilds(ctx).for_guild(ctx.guild_id)
+    settings = await services(ctx).guilds.for_guild(ctx.guild_id)
     try:
         starts_at = parse_start(
             str(values["date"]), str(values["time"]), ctx.settings.timezone, ctx.now
@@ -118,14 +105,14 @@ async def _create(ctx: CommandContext, values: dict[str, Any]) -> InteractionRes
             starts_at=starts_at,
             closes_at=closes_at,
             description=_description(values.get("description")),
-            shark_fact=shark_fact(),
+            shark_fact=await services(ctx).facts.pick(),
             created_by=ctx.user_id,
         ),
     )
 
 
 async def _list(ctx: CommandContext, values: dict[str, Any]) -> InteractionResponse:
-    upcoming = await events(ctx).upcoming(ctx.guild_id, ctx.now)
+    upcoming = await services(ctx).events.upcoming(ctx.guild_id, ctx.now)
     admin = bool(upcoming) and await ctx.may((ADMIN_ROLE,))
     posts = [
         "\n".join(
@@ -151,7 +138,7 @@ async def _channel(ctx: CommandContext, values: dict[str, Any]) -> InteractionRe
             f"I didn't save <#{channel_id}> because I can't post there yet.\n\n"
             f"{result.report()}\nThen run this command again."
         )
-    await guilds(ctx).set_event_channel(ctx.guild_id, channel_id)
+    await services(ctx).guilds.set_event_channel(ctx.guild_id, channel_id)
     return private_reply(
         f"New events will be posted in <#{channel_id}>.\n\n{result.report()}"
     )
@@ -169,7 +156,7 @@ async def _close_time(
     ctx: CommandContext, values: dict[str, Any]
 ) -> InteractionResponse:
     minutes = int(values["minutes"])
-    await guilds(ctx).set_close_minutes(ctx.guild_id, minutes)
+    await services(ctx).guilds.set_close_minutes(ctx.guild_id, minutes)
     return private_reply(
         f"Sign-ups for new events will close {_before(minutes)}. "
         "Events already posted keep their closing time."
@@ -177,7 +164,7 @@ async def _close_time(
 
 
 async def _settings(ctx: CommandContext, values: dict[str, Any]) -> InteractionResponse:
-    settings = await guilds(ctx).for_guild(ctx.guild_id)
+    settings = await services(ctx).guilds.for_guild(ctx.guild_id)
     channel = "not set (events post where the command runs)"
     details = ""
     if settings.event_channel_id:
@@ -212,7 +199,7 @@ async def suggest(
     if option == "event":
         return await _suggest(ctx, typed, cancelled=False)
     if option in ("type", "name"):
-        listed = await types(ctx).listed(ctx.guild_id)
+        listed = await services(ctx).types.listed(ctx.guild_id)
         return [(t.name, t.name) for t in listed if _matches(typed, t.name)]
     return [
         (f"{name} · {weapons}", name)
@@ -236,7 +223,9 @@ async def _suggest(
     ctx: CommandContext, typed: str, *, cancelled: bool
 ) -> list[tuple[str, str]]:
     zone = ctx.settings.timezone
-    found = await events(ctx).upcoming(ctx.guild_id, ctx.now, cancelled=cancelled)
+    found = await services(ctx).events.upcoming(
+        ctx.guild_id, ctx.now, cancelled=cancelled
+    )
     return [
         (
             f"{event.title} · {_local(event.starts_at, zone)}"
@@ -255,7 +244,7 @@ def _local(moment: datetime, zone: Any) -> str:
 
 
 async def _upcoming(ctx: CommandContext, values: dict[str, Any]) -> Event | None:
-    event = await events(ctx).in_guild(str(values["event"]), ctx.guild_id)
+    event = await services(ctx).events.in_guild(str(values["event"]), ctx.guild_id)
     if event is None or event.cancelled_at or event.starts_at <= ctx.now:
         return None
     return event
@@ -296,7 +285,7 @@ async def _edit(ctx: CommandContext, values: dict[str, Any]) -> InteractionRespo
         event.description = _description(changes["description"])
     event.event_type = event_type
     problem = await update_post(ctx, event)
-    await events(ctx).update(event)
+    await services(ctx).events.update(event)
     return private_reply(
         f"Updated **{event.title}**: {', '.join(changes)}.\n"
         f"{heading(event)}\n{closing_line(event, ctx.now)}{problem}"
@@ -309,7 +298,7 @@ async def _known_type(ctx: CommandContext, typed: object) -> EventType:
     Raises:
         EventInputError: It isn't one of the server's types.
     """
-    found = await types(ctx).find(ctx.guild_id, str(typed))
+    found = await services(ctx).types.find(ctx.guild_id, str(typed))
     if found is None:
         raise EventInputError(
             f"**{str(typed).strip()}** isn't one of this server's event types. "
@@ -337,7 +326,7 @@ async def _cancel(ctx: CommandContext, values: dict[str, Any]) -> InteractionRes
         return private_reply(NOT_FOUND)
     event.cancelled_at = ctx.now
     problem = await update_post(ctx, event)
-    await events(ctx).update(event)
+    await services(ctx).events.update(event)
     return private_reply(
         f"Cancelled **{event.title}**. The post now says so and has no buttons."
         f"{problem}"
@@ -345,11 +334,11 @@ async def _cancel(ctx: CommandContext, values: dict[str, Any]) -> InteractionRes
 
 
 async def _delete(ctx: CommandContext, values: dict[str, Any]) -> InteractionResponse:
-    event = await events(ctx).in_guild(str(values["event"]), ctx.guild_id)
+    event = await services(ctx).events.in_guild(str(values["event"]), ctx.guild_id)
     if event is None:
         return private_reply(NOT_FOUND)
     event.deleted_at, event.deleted_by = ctx.now, ctx.user_id
-    await events(ctx).update(event)
+    await services(ctx).events.update(event)
     problem = ""
     try:
         await ctx.discord.delete_message(event.channel_id or "", event.message_id or "")
@@ -383,9 +372,9 @@ async def _add(ctx: CommandContext, values: dict[str, Any]) -> InteractionRespon
             "Pick a class from the list, and only with Tank, Healer or DPS."
         )
     answer = Answer(user_id, name, status, role, by=ctx.user_id, class_name=class_name)
-    event = await events(ctx).set_answer(event, answer, ctx.now)
+    event = await services(ctx).events.set_answer(event, answer, ctx.now)
     problem = await update_post(ctx, event)
-    await events(ctx).update(event)
+    await services(ctx).events.update(event)
     notes = [n for n in (class_name, "late" if is_closed(event, ctx.now) else "") if n]
     note = f" ({', '.join(notes)})" if notes else ""
     return private_reply(
@@ -401,11 +390,13 @@ async def _remove(ctx: CommandContext, values: dict[str, Any]) -> InteractionRes
         return private_reply(NOT_FOUND)
     user_id = str(values["member"])
     name = data.resolved.name(user_id)
-    if events(ctx).signup(event, user_id) is None:
+    if services(ctx).events.signup(event, user_id) is None:
         return private_reply(f"**{name}** isn't on the roster for **{event.title}**.")
-    event = await events(ctx).remove_answer(event, user_id, ctx.user_id, ctx.now)
+    event = await services(ctx).events.remove_answer(
+        event, user_id, ctx.user_id, ctx.now
+    )
     problem = await update_post(ctx, event)
-    await events(ctx).update(event)
+    await services(ctx).events.update(event)
     return private_reply(
         f"Took **{name}** off the roster for **{event.title}**.{problem}"
     )
@@ -421,15 +412,15 @@ async def _types(ctx: CommandContext, values: dict[str, Any]) -> InteractionResp
     try:
         match action:
             case "add":
-                listed = await types(ctx).add(ctx.guild_id, name)
+                listed = await services(ctx).types.add(ctx.guild_id, name)
                 done = f"Added **{' '.join(name.split())}**. Event types now"
             case "remove":
-                listed = await types(ctx).remove(ctx.guild_id, name, ctx.now)
+                listed = await services(ctx).types.remove(ctx.guild_id, name, ctx.now)
                 done = (
                     f"Removed **{name}**. Events that use it keep it. Event types now"
                 )
             case _:
-                listed = await types(ctx).listed(ctx.guild_id)
+                listed = await services(ctx).types.listed(ctx.guild_id)
                 done = "This server's event types"
     except EventInputError as error:
         return private_reply(str(error))
@@ -439,7 +430,7 @@ async def _types(ctx: CommandContext, values: dict[str, Any]) -> InteractionResp
 
 async def setup_line(ctx: CommandContext) -> str:
     """What `/wgm setup` says about the event channel."""
-    channel_id = (await guilds(ctx).for_guild(ctx.guild_id)).event_channel_id
+    channel_id = (await services(ctx).guilds.for_guild(ctx.guild_id)).event_channel_id
     if channel_id is None:
         return "Next, choose where events go: `/wgm event channel`."
     return (await check(ctx, channel_id)).report()

@@ -8,7 +8,7 @@ from wgm.domain.discord.context import CommandContext, private_reply
 from wgm.domain.discord.permissions import ADMIN_ROLE
 from wgm.domain.discord.schemas import InteractionResponse
 from wgm.domain.events.roster import closes, is_closed, post_components
-from wgm.domain.events.services import EventService
+from wgm.domain.events.services import EventServices
 
 
 async def update_post(ctx: CommandContext, event: Event) -> str:
@@ -33,7 +33,7 @@ async def open_event(
     ctx: CommandContext, event_id: UUID
 ) -> Event | InteractionResponse:
     """The event if members may still answer, else the reply saying why not."""
-    event = await EventService(session=ctx.session).find(event_id)
+    event = await ctx.services(EventServices).events.find(event_id)
     if event is None:
         return private_reply("That event no longer exists.")
     if event.cancelled_at:

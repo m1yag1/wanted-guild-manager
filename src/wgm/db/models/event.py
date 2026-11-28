@@ -44,6 +44,17 @@ class EventType(UUIDAuditBase):
     """When an admin removed it from the list. Events that use it keep it."""
 
 
+class SharkFact(UUIDAuditBase):
+    """A fact posts show under the title when there's no description. 🦈
+
+    The starter facts are added by a migration.
+    """
+
+    __tablename__ = "shark_fact"
+
+    text: Mapped[str] = mapped_column(String(200), unique=True)
+
+
 class Event(UUIDAuditBase):
     """A PvX event in one Discord server."""
 
@@ -60,7 +71,10 @@ class Event(UUIDAuditBase):
     starts_at: Mapped[datetime] = mapped_column(DateTimeUTC(timezone=True))
     description: Mapped[str | None] = mapped_column(String(200), default=None)
     """A line from the admin under the title, such as who we're fighting."""
-    shark_fact: Mapped[str | None] = mapped_column(String(200), default=None)
+    shark_fact_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("shark_fact.id", ondelete="SET NULL"), default=None
+    )
+    shark_fact: Mapped[SharkFact | None] = relationship(lazy="selectin")
     """Shown when there's no description; picked once, when the event is made."""
     created_by: Mapped[str] = mapped_column(String(32))
     """Discord user ID of the manager who created it."""

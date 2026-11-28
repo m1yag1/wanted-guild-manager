@@ -20,7 +20,7 @@ from wgm.domain.discord.schemas import (
 from wgm.domain.events.class_picker import class_prompt
 from wgm.domain.events.posts import open_event, update_post
 from wgm.domain.events.roster import CHOICES, post_components
-from wgm.domain.events.services import Answer, EventService
+from wgm.domain.events.services import Answer, EventServices
 
 REASON = "reason"
 """The form's custom_id prefix and its text field's id."""
@@ -98,7 +98,7 @@ async def press(ctx: CommandContext) -> InteractionResponse | ModalResponse:
     event = await open_event(ctx, parsed[0])
     if not isinstance(event, Event):
         return event
-    events = EventService(session=ctx.session)
+    events = ctx.services(EventServices).events
     status, role = CHOICES[parsed[1]]
     if status is SignupStatus.NOT_ATTENDING:
         return reason_form(event, await events.last_reason(event, member.user.id))
@@ -139,5 +139,5 @@ async def submit_reason(ctx: CommandContext) -> InteractionResponse:
         by=member.user.id,
         reason=reason,
     )
-    event = await EventService(session=ctx.session).set_answer(event, answer, ctx.now)
+    event = await ctx.services(EventServices).events.set_answer(event, answer, ctx.now)
     return redrawn(event, ctx)
