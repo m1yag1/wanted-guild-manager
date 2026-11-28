@@ -1,0 +1,206 @@
+{
+  "event": {
+    "id": "siege-01",
+    "title": "Castle Siege",
+    "type": "Guild PvP",
+    "startsAt": "2026-11-29T20:00:00Z"
+  },
+  "members": [
+    {
+      "userId": "m1",
+      "name": "Aegis",
+      "role": "Tank",
+      "className": "Crusader",
+      "status": "attending",
+      "withdrawn": false
+    },
+    {
+      "userId": "m2",
+      "name": "Ironclad",
+      "role": "Tank",
+      "className": "Paladin",
+      "status": "attending",
+      "withdrawn": false
+    },
+    {
+      "userId": "m3",
+      "name": "Brutus",
+      "role": "Tank",
+      "className": "Crusader",
+      "status": "attending",
+      "withdrawn": false
+    },
+    {
+      "userId": "m4",
+      "name": "Lunara",
+      "role": "Healer",
+      "className": "Oracle",
+      "status": "attending",
+      "withdrawn": false
+    },
+    {
+      "userId": "m5",
+      "name": "Seraphine",
+      "role": "Healer",
+      "className": "Seeker",
+      "status": "attending",
+      "withdrawn": false
+    },
+    {
+      "userId": "m6",
+      "name": "Elowen",
+      "role": "Healer",
+      "className": "Oracle",
+      "status": "attending",
+      "withdrawn": false
+    },
+    {
+      "userId": "m7",
+      "name": "Solstice",
+      "role": "Healer",
+      "className": "Seeker",
+      "status": "attending",
+      "withdrawn": false
+    },
+    {
+      "userId": "m8",
+      "name": "Kael",
+      "role": "DPS",
+      "className": "Ranger",
+      "status": "attending",
+      "withdrawn": false
+    },
+    {
+      "userId": "m9",
+      "name": "Nyx",
+      "role": "DPS",
+      "className": "Spellblade",
+      "status": "attending",
+      "withdrawn": false
+    },
+    {
+      "userId": "m10",
+      "name": "Riven",
+      "role": "DPS",
+      "className": "Ravager",
+      "status": "attending",
+      "withdrawn": false
+    },
+    {
+      "userId": "m11",
+      "name": "Ashborne",
+      "role": "DPS",
+      "className": "Scorpion",
+      "status": "attending",
+      "withdrawn": false
+    },
+    {
+      "userId": "m12",
+      "name": "Zephyr",
+      "role": "DPS",
+      "className": "Sentinel",
+      "status": "attending",
+      "withdrawn": false
+    },
+    {
+      "userId": "m13",
+      "name": "Vex",
+      "role": "DPS",
+      "className": "Infiltrator",
+      "status": "attending",
+      "withdrawn": false
+    },
+    {
+      "userId": "m14",
+      "name": "Sable",
+      "role": "DPS",
+      "className": "Liberator",
+      "status": "attending",
+      "withdrawn": false
+    },
+    {
+      "userId": "m15",
+      "name": "Draven",
+      "role": "DPS",
+      "className": "Ravager",
+      "status": "attending",
+      "withdrawn": false
+    },
+    {
+      "userId": "m16",
+      "name": "Kira",
+      "role": "DPS",
+      "className": "Spellblade",
+      "status": "attending",
+      "withdrawn": false
+    },
+    {
+      "userId": "m17",
+      "name": "Fenrir",
+      "role": "DPS",
+      "className": "Ranger",
+      "status": "attending",
+      "withdrawn": false
+    },
+    {
+      "userId": "m18",
+      "name": "Astrid",
+      "role": "DPS",
+      "className": "Scorpion",
+      "status": "attending",
+      "withdrawn": false
+    },
+    {
+      "userId": "m19",
+      "name": "Ghost",
+      "role": "DPS",
+      "className": "Infiltrator",
+      "status": "tentative",
+      "withdrawn": false
+    },
+    {
+      "userId": "m20",
+      "name": "Talon",
+      "role": "DPS",
+      "className": "Sentinel",
+      "status": "attending",
+      "withdrawn": false
+    },
+    {
+      "userId": "m21",
+      "name": "Morrigan",
+      "role": "DPS",
+      "className": null,
+      "status": "tentative",
+      "withdrawn": false
+    },
+    {
+      "userId": "m22",
+      "name": "Wraith",
+      "role": "DPS",
+      "className": "Liberator",
+      "status": "attending",
+      "withdrawn": true
+    }
+  ],
+  "statics": [
+    {
+      "id": "s1",
+      "name": "Hammerhead",
+      "memberIds": ["m1", "m4", "m8", "m9", "m10", "m11"]
+    },
+    {
+      "id": "s2",
+      "name": "Mako",
+      "memberIds": ["m2", "m5", "m12", "m13"]
+    },
+    {
+      "id": "s3",
+      "name": "Tiger",
+      "memberIds": ["m14", "m15"]
+    }
+  ],
+  "version": 1,
+  "publishedAt": null,
+  "changedSincePublish": false
+}

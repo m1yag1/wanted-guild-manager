@@ -46,6 +46,12 @@ repos:
         language: system
         files: ^deploy/ansible/
         pass_filenames: false
+      - id: web
+        name: web page (prettier, eslint, tests, build)
+        entry: npm --prefix web run check
+        language: system
+        files: ^web/
+        pass_filenames: false
       - id: pytest
         name: pytest (100% coverage)
         entry: uv run pytest -q
