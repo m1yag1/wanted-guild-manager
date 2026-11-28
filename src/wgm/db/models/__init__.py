@@ -16,12 +16,14 @@ from wgm.db.models.guild import (
 )
 from wgm.db.models.static import (
     STATIC_SIZE,
+    BuilderLink,
     Static,
     StaticBoard,
     StaticMember,
 )
 
 __all__ = [
+    "BuilderLink",
     "DEFAULT_CLOSE_MINUTES",
     "Event",
     "EventType",

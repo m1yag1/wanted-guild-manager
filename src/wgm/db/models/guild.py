@@ -19,3 +19,5 @@ class GuildSettings(UUIDAuditBase):
         default=DEFAULT_CLOSE_MINUTES, server_default=str(DEFAULT_CLOSE_MINUTES)
     )
     """Sign-ups close this many minutes before an event starts."""
+    static_channel_id: Mapped[str | None] = mapped_column(String(32), default=None)
+    """Where published statics go: the static check-ins channel."""

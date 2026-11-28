@@ -15,7 +15,7 @@ from dotenv import dotenv_values
 DEFAULT_DATABASE_URL = "sqlite+aiosqlite:///wgm.db"
 DEFAULT_TIMEZONE = "America/New_York"
 DEFAULT_DISCORD_API_URL = "https://discord.com/api/v10"
-DEFAULT_PLUGINS = ("event",)
+DEFAULT_PLUGINS = ("event", "static")
 TRUE = ("1", "true", "yes", "on")
 DEFAULT_WEB_DIR = Path(__file__).parents[1] / "web"
 """Where `npm --prefix web run build` puts the static builder page."""
@@ -79,6 +79,9 @@ class Settings:
     """Plugins to turn on (ADR 0013), from WGM_PLUGINS such as `event,dev`."""
     dev_mode: bool = False
     """Add the plugins' commands for trying things by hand. Staging only."""
+    public_url: str = ""
+    """Where people reach this app, such as https://wgm.example.com. Links to the
+    builder page start with it."""
     web_dir: Path = DEFAULT_WEB_DIR
     """The built static builder page, served at /builder when it exists."""
     environ: Mapping[str, str] = field(factory=dict, eq=False)
@@ -111,6 +114,7 @@ class Settings:
             timezone=env.get("WGM_TIMEZONE", "").strip() or DEFAULT_TIMEZONE,
             plugins=_names(env.get("WGM_PLUGINS", "")) or DEFAULT_PLUGINS,
             dev_mode=env.get("WGM_DEV_MODE", "").strip().lower() in TRUE,
+            public_url=env.get("WGM_PUBLIC_URL", "").strip().rstrip("/"),
             web_dir=Path(env.get("WGM_WEB_DIR", "").strip() or DEFAULT_WEB_DIR),
             environ={k: v for k, v in env.items() if k.startswith("WGM_")},
         )

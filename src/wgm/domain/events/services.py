@@ -305,6 +305,10 @@ class GuildSettingsService(
         """Choose where event posts go."""
         return await self._change(guild_id, event_channel_id=channel_id)
 
+    async def set_static_channel(self, guild_id: str, channel_id: str) -> GuildSettings:
+        """Choose where published statics go."""
+        return await self._change(guild_id, static_channel_id=channel_id)
+
     async def set_close_minutes(self, guild_id: str, minutes: int) -> GuildSettings:
         """Choose how long before the start sign-ups close, for new events."""
         return await self._change(guild_id, close_minutes=minutes)

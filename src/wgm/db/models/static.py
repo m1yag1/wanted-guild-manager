@@ -84,3 +84,23 @@ class StaticMember(UUIDAuditBase):
     slot: Mapped[int] = mapped_column(default=0)
 
     static: Mapped[Static] = relationship(back_populates="members")
+
+
+class BuilderLink(UUIDAuditBase):
+    """A one-time link that opens the builder for an admin (ADR 0015).
+
+    Only a hash of the token is kept, so the table can't be used to sign in.
+    """
+
+    __tablename__ = "builder_link"
+
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    """SHA-256 of the token, in hex."""
+    guild_id: Mapped[str] = mapped_column(String(32))
+    user_id: Mapped[str] = mapped_column(String(32))
+    """The admin it was made for."""
+    event_id: Mapped[UUID] = mapped_column(ForeignKey("event.id", ondelete="CASCADE"))
+    expires_at: Mapped[datetime] = mapped_column(DateTimeUTC(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(
+        DateTimeUTC(timezone=True), default=None
+    )
