@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from wgm.db.models import (
     STATIC_SIZE,
     BuilderLink,
+    BuilderSession,
     Event,
     Signup,
     SignupStatus,
@@ -27,6 +28,7 @@ from wgm.db.models import (
 from wgm.db.models.static import NAME_LENGTH
 from wgm.domain.statics.repositories import (
     BuilderLinkRepository,
+    BuilderSessionRepository,
     StaticBoardRepository,
 )
 
@@ -246,6 +248,7 @@ class StaticBoardService(
 
 
 LINK_LIFETIME = timedelta(minutes=10)
+SESSION_LIFETIME = timedelta(hours=12)
 
 
 class LinkError(ValueError):
@@ -298,6 +301,37 @@ class BuilderLinkService(
         return await self.update(link)
 
 
+class BuilderSessionService(
+    SQLAlchemyAsyncRepositoryService[BuilderSession, BuilderSessionRepository]
+):
+    """Admins signed in to the builder page with a one-time link."""
+
+    repository_type = BuilderSessionRepository
+
+    async def start(self, link: BuilderLink, now: datetime) -> str:
+        """Sign in the admin a used link was for; returns the cookie's token."""
+        token = secrets.token_urlsafe(32)
+        await self.create(
+            BuilderSession(
+                token_hash=_hash(token),
+                guild_id=link.guild_id,
+                user_id=link.user_id,
+                event_id=link.event_id,
+                expires_at=now + SESSION_LIFETIME,
+            )
+        )
+        return token
+
+    async def find(self, token: str, now: datetime) -> BuilderSession | None:
+        """The live session a cookie's token belongs to, or None."""
+        found = await self.get_one_or_none(token_hash=_hash(token))
+        return found if found and found.expires_at > now else None
+
+    async def end(self, token: str) -> None:
+        """Sign out: the token stops working."""
+        await self.delete_where(token_hash=_hash(token))
+
+
 class StaticServices:
     """The statics services, sharing one database session."""
 
@@ -305,3 +339,4 @@ class StaticServices:
         self.session = session
         self.boards = StaticBoardService(session=session)
         self.links = BuilderLinkService(session=session)
+        self.sessions = BuilderSessionService(session=session)
