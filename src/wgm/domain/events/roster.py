@@ -138,7 +138,7 @@ def _subtitle(event: Event) -> str:
     if event.description:
         return f"\n{event.description}"
     if event.shark_fact:
-        return f"\n-# Shark fact: {event.shark_fact}"
+        return f"\n-# Shark fact: {event.shark_fact.text}"
     return ""
 
 

@@ -12,7 +12,7 @@ from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 
 from wgm.domain.discord.client import DiscordApiError, DiscordClient
 from wgm.domain.events.roster import post_components
-from wgm.domain.events.services import EventService
+from wgm.domain.events.services import EventServices
 from wgm.plugins.spec import JobContext
 
 logger = logging.getLogger(__name__)
@@ -29,7 +29,7 @@ async def lock_closed_posts(
     """Lock every post whose sign-ups have closed. Returns how many were locked."""
     locked = 0
     async with db.get_session() as session:
-        events = EventService(session=session)
+        events = EventServices(session).events
         for event in await events.due_to_lock(now):
             try:
                 await discord.edit_message(

@@ -8,6 +8,7 @@ from wgm.db.models import Event
 from wgm.domain.events.services import (
     EventInputError,
     EventService,
+    EventServices,
     GuildSettingsService,
     NewTimes,
     closing_time,
@@ -186,3 +187,17 @@ async def test_removing_someone_not_on_the_roster_changes_nothing(
         history = await events.history(event)
 
     assert (event.signups, history) == ([], [])
+
+
+@pytest.mark.anyio
+async def test_the_migration_adds_shark_facts_and_events_get_one(
+    db_config: SQLAlchemyAsyncConfig,
+) -> None:
+    async with db_config.get_session() as session:
+        services = EventServices(session)
+        count = await services.facts.count()
+        fact = await services.facts.pick()
+
+    assert count == 10
+    assert fact is not None
+    assert len(fact.text) <= 200

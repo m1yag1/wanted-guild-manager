@@ -9,14 +9,13 @@ from typing import Any
 
 from attrs import frozen
 
-from wgm.db.models import Event, EventType, Signup, SignupStatus
+from wgm.db.models import Event, EventType, SharkFact, Signup, SignupStatus
 from wgm.domain.discord.context import CommandContext, Subcommand
 from wgm.domain.discord.options import choice
 from wgm.domain.discord.permissions import ADMIN_ROLE
 from wgm.domain.discord.schemas import InteractionResponse
 from wgm.domain.events.commands import post_event
-from wgm.domain.events.services import EventTypeService
-from wgm.domain.events.sharks import shark_fact
+from wgm.domain.events.services import EventServices
 
 TEST_TYPE = "Test"
 """The type test events use. It's kept off the server's list of types."""
@@ -64,7 +63,11 @@ PRESETS = {
 
 
 def test_event(
-    preset: Preset, ctx: CommandContext, now: datetime, event_type: EventType
+    preset: Preset,
+    ctx: CommandContext,
+    now: datetime,
+    event_type: EventType,
+    fact: SharkFact | None,
 ) -> Event:
     """A test event for a preset, starting relative to `now`.
 
@@ -76,7 +79,7 @@ def test_event(
         title=preset.title,
         event_type=event_type,
         description=preset.description,
-        shark_fact=shark_fact(),
+        shark_fact=fact,
         starts_at=starts_at,
         closes_at=starts_at - preset.closes_before if preset.closes_before else None,
         created_by=ctx.user_id,
@@ -103,10 +106,10 @@ def test_event(
 
 async def _seed(ctx: CommandContext, values: dict[str, Any]) -> InteractionResponse:
     preset = PRESETS[str(values["preset"])]
-    event_type = await EventTypeService(session=ctx.session).unlisted(
-        ctx.guild_id, TEST_TYPE, ctx.now
-    )
-    return await post_event(ctx, test_event(preset, ctx, ctx.now, event_type))
+    group = ctx.services(EventServices)
+    event_type = await group.types.unlisted(ctx.guild_id, TEST_TYPE, ctx.now)
+    fact = await group.facts.pick()
+    return await post_event(ctx, test_event(preset, ctx, ctx.now, event_type, fact))
 
 
 DEV_SUBCOMMANDS = (

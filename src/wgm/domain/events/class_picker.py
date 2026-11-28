@@ -26,7 +26,7 @@ from wgm.domain.discord.schemas import (
 )
 from wgm.domain.events.classes import WEAPONS, ranked, the_rest
 from wgm.domain.events.posts import open_event, update_post
-from wgm.domain.events.services import EventService
+from wgm.domain.events.services import EventServices
 
 PREFIX = "class"
 SELECT, BUTTON, ACTION_ROW = 3, 2, 1
@@ -59,7 +59,7 @@ def _select(
 
 async def class_prompt(ctx: CommandContext, event: Event, role: str) -> MessageData:
     """The private message: a dropdown, Confirm (if remembered) and Other classes."""
-    events = EventService(session=ctx.session)
+    events = ctx.services(EventServices).events
     shown = ranked(role, await events.class_counts(event.guild_id, role))
     last = await events.last_class(event.guild_id, ctx.user_id, role)
     chosen = last if last in shown else None
@@ -156,7 +156,7 @@ async def _navigate(
 ) -> MessageData:
     if action == "back":
         return await class_prompt(ctx, event, role)
-    events = EventService(session=ctx.session)
+    events = ctx.services(EventServices).events
     shown = ranked(role, await events.class_counts(event.guild_id, role))
     return _other_classes(event, role, the_rest(shown), group)
 
@@ -172,7 +172,7 @@ async def pick_class(ctx: CommandContext) -> InteractionResponse:
     event = await open_event(ctx, event_id)
     if not isinstance(event, Event):
         return event
-    events = EventService(session=ctx.session)
+    events = ctx.services(EventServices).events
     signup = events.signup(event, ctx.user_id)
     if signup is None or signup.role != role:
         return _done(f"You're not down as {role} for **{event.title}** anymore.")
