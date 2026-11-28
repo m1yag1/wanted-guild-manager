@@ -15,6 +15,7 @@ from litestar.datastructures import State
 
 from wgm.db import models  # noqa: F401  (registers the tables)
 from wgm.db.config import database_config
+from wgm.domain.builder.controllers import BuilderApiController
 from wgm.domain.builder.pages import builder_pages
 from wgm.domain.discord.client import DiscordClient
 from wgm.domain.discord.controllers import DiscordController
@@ -61,6 +62,7 @@ def create_app(settings: Settings | None = None) -> Litestar:
         route_handlers=[
             SystemController,
             DiscordController,
+            BuilderApiController,
             *builder_pages(settings.web_dir),
         ],
         plugins=[plugins.granian, SQLAlchemyPlugin(config=db)],

@@ -5,7 +5,7 @@ from uuid import UUID
 from advanced_alchemy.repository import SQLAlchemyAsyncRepository
 from sqlalchemy import select
 
-from wgm.db.models import BuilderLink, StaticBoard
+from wgm.db.models import BuilderLink, BuilderSession, StaticBoard
 
 
 class StaticBoardRepository(SQLAlchemyAsyncRepository[StaticBoard]):
@@ -23,3 +23,9 @@ class BuilderLinkRepository(SQLAlchemyAsyncRepository[BuilderLink]):
     """One-time links to the builder page."""
 
     model_type = BuilderLink
+
+
+class BuilderSessionRepository(SQLAlchemyAsyncRepository[BuilderSession]):
+    """Signed-in admins on the builder page."""
+
+    model_type = BuilderSession

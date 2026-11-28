@@ -104,3 +104,19 @@ class BuilderLink(UUIDAuditBase):
     used_at: Mapped[datetime | None] = mapped_column(
         DateTimeUTC(timezone=True), default=None
     )
+
+
+class BuilderSession(UUIDAuditBase):
+    """A signed-in admin on the builder page, for one event.
+
+    Made when a one-time link is used. The browser holds a random token in a
+    cookie; only its hash is kept here.
+    """
+
+    __tablename__ = "builder_session"
+
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    guild_id: Mapped[str] = mapped_column(String(32))
+    user_id: Mapped[str] = mapped_column(String(32))
+    event_id: Mapped[UUID] = mapped_column(ForeignKey("event.id", ondelete="CASCADE"))
+    expires_at: Mapped[datetime] = mapped_column(DateTimeUTC(timezone=True))
