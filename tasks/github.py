@@ -156,8 +156,25 @@ def required_checks(settings_dir: Path) -> list[str]:
     ]
 
 
+def approved_by_owner(gh: Gh, number: int, owner: str, sha: str) -> bool:
+    """Whether the repository owner's latest review approves commit `sha`.
+
+    A later "changes requested" or a push after the approval means no.
+    """
+    reviews = gh.api("GET", f"{REPO}/pulls/{number}/reviews?per_page=100")
+    mine = [
+        r for r in reviews if r["user"]["login"] == owner and r["state"] != "COMMENTED"
+    ]
+    return (
+        bool(mine) and mine[-1]["state"] == "APPROVED" and mine[-1]["commit_id"] == sha
+    )
+
+
 def merge_when_ready(gh: Gh, number: int, checks: list[str], echo: Echo) -> bool:
-    """Rebase-merge a pull request if it is labelled and every check passed.
+    """Rebase-merge a pull request once it may merge and every check passed.
+
+    It may merge when the repository owner approved its latest commit, or when
+    it carries the automerge label (Dependabot updates, or by hand).
 
     Returns:
         True when the pull request was merged.
@@ -166,11 +183,17 @@ def merge_when_ready(gh: Gh, number: int, checks: list[str], echo: Echo) -> bool
     if pull["state"] != "open":
         echo(f"#{number} is {pull['state']}; nothing to do.")
         return False
-    if AUTOMERGE_LABEL not in {label["name"] for label in pull["labels"]}:
-        echo(f"#{number} has no {AUTOMERGE_LABEL} label; leaving it for review.")
-        return False
 
     sha = pull["head"]["sha"]
+    owner = pull["base"]["repo"]["owner"]["login"]
+    labelled = AUTOMERGE_LABEL in {label["name"] for label in pull["labels"]}
+    if not labelled and not approved_by_owner(gh, number, owner, sha):
+        echo(
+            f"#{number} needs {owner}'s approval of its latest commit, or the "
+            f"{AUTOMERGE_LABEL} label; leaving it for review."
+        )
+        return False
+
     runs = gh.api("GET", f"{REPO}/commits/{sha}/check-runs")["check_runs"]
     for name in checks:
         run = next((r for r in runs if r["name"] == name), None)
@@ -188,7 +211,7 @@ def merge_when_ready(gh: Gh, number: int, checks: list[str], echo: Echo) -> bool
 
 @task(help={"pr": "Pull request number.", "gh": "Path to the gh executable."})
 def merge_if_ready(c: Context, pr: str, gh: str = "gh") -> None:
-    """Merge a pull request labelled automerge once its CI check passed."""
+    """Merge a pull request once it's approved (or labelled) and CI passed."""
     merge_when_ready(GhCli(Shell(c), gh), int(pr), required_checks(SETTINGS_DIR), print)
 
 

@@ -20,10 +20,16 @@ Dependabot version updates are configured in `.github/dependabot.yml`.
 
 ## Auto-merge
 
-Add the `automerge` label to a pull request, from the GitHub app or with
-`gh pr edit <number> --add-label automerge`. The Auto-merge workflow then
-rebase-merges it as soon as the "Lint, types and tests" check passes (right away
-if it already has). No approval is needed. Remove the label to cancel.
+The Auto-merge workflow rebase-merges a pull request as soon as the "Lint,
+types and tests" check passes (right away if it already has), once either:
+
+- **The repository owner approves its latest commit.** Approve it in GitHub's
+  review screen. A push after the approval, or a later "Request changes", means
+  it waits for a new approval. Only the owner's review counts; the bot
+  (`m1yag1-agent[bot]`) never approves anything.
+- **It has the `automerge` label.** Add it from the GitHub app or with
+  `gh pr edit <number> --add-label automerge`. No approval is needed. Remove
+  the label to cancel.
 
 Dependabot's patch and minor updates get the label automatically
 (`.github/workflows/dependabot.yml`); major updates wait for review.
