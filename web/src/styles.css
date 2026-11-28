@@ -92,9 +92,9 @@ button {
   font-size: 20px;
 }
 .shark {
-  width: 36px;
-  height: 36px;
-  color: var(--primary);
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
 }
 .event-heading {
   font-family: var(--font-display);

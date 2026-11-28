@@ -48,15 +48,11 @@ import {
   warnings,
 } from "@/board/logic";
 import { useBoard } from "@/board/use-board";
+import sharkLogo from "@/assets/shark.png";
 import { MemberChip, MemberContent, roleIcons } from "./member-chip";
 
 function Shark() {
-  return (
-    <svg className="shark" viewBox="0 0 48 48" fill="currentColor" aria-label="Shark">
-      <path d="M4 27c8-5 13-7 20-8l4-12 5 13c5 1 8 3 11 5l-8 4-8-1-9 5-1-6-8 2-6 7V27Z" />
-      <circle cx="36" cy="23" r="1.2" fill="var(--background)" />
-    </svg>
-  );
+  return <img className="shark" src={sharkLogo} alt="" width={44} height={44} />;
 }
 function Party({
   party,
