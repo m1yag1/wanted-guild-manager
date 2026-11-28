@@ -5,14 +5,23 @@ import {
   changed,
   deleteShiver,
   emptyRoles,
+  candidates,
+  destinations,
   moveMember,
+  shiverOf,
+  toggleLock,
   newShiver,
   renameShiver,
   warnings,
 } from "./logic";
 import type { Static } from "@/api/types";
 const seed = () => new FakeApi().getBoard("siege-01");
-const party = (memberIds: string[]): Static => ({ id: "test", name: "Test", memberIds });
+const party = (memberIds: string[]): Static => ({
+  id: "test",
+  name: "Test",
+  memberIds,
+  locked: false,
+});
 describe("Board rules", () => {
   it("counts 1 tank, 1 healer, and 4 DPS in a balanced six-person party", async () => {
     const b = await seed();
@@ -35,7 +44,7 @@ describe("Board rules", () => {
     expect(warnings(moved.board, moved.board.statics.find((p) => p.id === "test") ?? s)).toEqual([
       "More than one tank",
       "More than one healer",
-      "1 open slots",
+      "1 open slot",
     ]);
   });
   it("has no warnings for a balanced full party", async () => {
@@ -88,7 +97,7 @@ describe("Board rules", () => {
   it("creates empty parties with shark species names and falls back after all six are used", async () => {
     let b = await seed();
     b = newShiver(b, "s4");
-    expect(b.statics.at(-1)).toEqual({ id: "s4", name: "Bull", memberIds: [] });
+    expect(b.statics.at(-1)).toEqual({ id: "s4", name: "Bull", memberIds: [], locked: false });
     b = newShiver(b, "s5");
     b = newShiver(b, "s6");
     b = newShiver(b, "s7");
@@ -104,5 +113,43 @@ describe("Board rules", () => {
     expect(emptyRoles(b, party(["m8", "m9"]))).toEqual(["Tank", "Healer", "DPS", "DPS"]);
     expect(emptyRoles(b, party(["m1", "m2", "m4", "m5", "m8"]))).toEqual(["DPS"]);
     expect(emptyRoles(b, party(["m1", "m4", "m8", "m9", "m10", "m11"]))).toEqual([]);
+  });
+  it("finds the shiver a member is in", async () => {
+    const b = await seed();
+    expect(shiverOf(b, "m2")?.name).toBe("Mako");
+    expect(shiverOf(b, "m3")).toBeUndefined();
+  });
+  it("locks and unlocks one shiver, and a locked one keeps its members", async () => {
+    const b = toggleLock(await seed(), "s2");
+    expect(b.statics.map((s) => s.locked)).toEqual([false, true, false]);
+    expect(moveMember(b, "m2", null).error).toBe("Unlock Mako to change it");
+    expect(moveMember(b, "m3", "s2").error).toBe("Unlock Mako to change it");
+    expect(toggleLock(b, "s2").statics.every((s) => !s.locked)).toBe(true);
+  });
+  it("lists where a member can go: needing their role first, then open, full, locked", async () => {
+    const b = toggleLock(newShiver(await seed(), "s4"), "s4");
+    const healer = b.members.find((m) => m.userId === "m6");
+    const kael = b.members.find((m) => m.userId === "m8");
+    const places = (m: typeof healer) =>
+      destinations(b, m!).map((d) => `${d.party.name}:${d.status}`);
+    expect(places(healer)).toEqual(["Tiger:needs", "Mako:open", "Hammerhead:full", "Bull:locked"]);
+    expect(places(kael)).toEqual(["Mako:needs", "Tiger:needs", "Bull:locked"]);
+  });
+  it("offers unassigned members for a slot, its role first, by class then name", async () => {
+    const b = await seed();
+    const picked = candidates(b, "Healer").map((m) => m.name);
+    expect(picked.slice(0, 3)).toEqual(["Elowen", "Solstice", "Brutus"]);
+    expect(picked).not.toContain("Wraith"); // withdrawn
+    expect(picked).not.toContain("Aegis"); // already placed
+    expect(picked.at(-1)).toBe("Morrigan"); // no class goes last
+  });
+  it("sorts members with no class by name", async () => {
+    const b = await seed();
+    b.members = b.members.map((m) => (m.role === "Healer" ? { ...m, className: null } : m));
+    expect(
+      candidates(b, "Healer")
+        .slice(0, 2)
+        .map((m) => m.name),
+    ).toEqual(["Elowen", "Solstice"]);
   });
 });

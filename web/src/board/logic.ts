@@ -1,4 +1,4 @@
-import type { Board, Role, Static } from "@/api/types";
+import type { Board, Member, Role, Static } from "@/api/types";
 export const roles: Role[] = ["Tank", "Healer", "DPS"];
 export const targets: Record<Role, number> = { Tank: 1, Healer: 1, DPS: 4 };
 export const species = ["Hammerhead", "Mako", "Tiger", "Bull", "Thresher", "Reef"];
@@ -17,7 +17,8 @@ export function warnings(board: Board, party: Static): string[] {
   if (counts.Tank > 1) result.push("More than one tank");
   if (counts.Healer === 0) result.push("No healer");
   if (counts.Healer > 1) result.push("More than one healer");
-  if (party.memberIds.length < 6) result.push(`${6 - party.memberIds.length} open slots`);
+  const open = 6 - party.memberIds.length;
+  if (open > 0) result.push(`${open} open ${open === 1 ? "slot" : "slots"}`);
   return result;
 }
 export function changed(board: Board): Board {
@@ -35,6 +36,9 @@ export function moveMember(
   const target = board.statics.find((s) => s.id === targetId);
   if (targetId !== null && !target) return { board, error: "Shiver not found" };
   if (target?.memberIds.includes(memberId)) return { board, error: null };
+  const source = shiverOf(board, memberId);
+  for (const party of [source, target])
+    if (party?.locked) return { board, error: `Unlock ${party.name} to change it` };
   if (target && target.memberIds.length >= 6) return { board, error: "This shiver is full (6/6)" };
   return {
     board: changed({
@@ -70,6 +74,7 @@ export function newShiver(board: Board, id: string): Board {
           species.find((name) => !board.statics.some((s) => s.name === name)) ??
           `Shiver ${board.statics.length + 1}`,
         memberIds: [],
+        locked: false,
       },
     ],
   });
@@ -80,4 +85,42 @@ export function emptyRoles(board: Board, party: Static): Role[] {
     Array<Role>(Math.max(0, targets[role] - counts[role])).fill(role),
   );
   return missing.slice(0, Math.max(0, 6 - party.memberIds.length));
+}
+
+export function shiverOf(board: Board, memberId: string): Static | undefined {
+  return board.statics.find((s) => s.memberIds.includes(memberId));
+}
+export function toggleLock(board: Board, id: string): Board {
+  return changed({
+    ...board,
+    statics: board.statics.map((s) => (s.id === id ? { ...s, locked: !s.locked } : s)),
+  });
+}
+/** Where a member could go, best fit first: shivers that need their role, then
+ * open ones, then full or locked ones (shown, but not available). */
+export type Destination = { party: Static; status: "needs" | "open" | "full" | "locked" };
+export function destinations(board: Board, member: Member): Destination[] {
+  const order = { needs: 0, open: 1, full: 2, locked: 3 };
+  return board.statics
+    .filter((party) => !party.memberIds.includes(member.userId))
+    .map((party): Destination => {
+      if (party.locked) return { party, status: "locked" };
+      if (party.memberIds.length >= 6) return { party, status: "full" };
+      const needs = emptyRoles(board, party).includes(member.role);
+      return { party, status: needs ? "needs" : "open" };
+    })
+    .sort((a, b) => order[a.status] - order[b.status]);
+}
+/** Unassigned members who can be placed, the given role first, by class then name. */
+export function candidates(board: Board, role: Role): Member[] {
+  const assigned = new Set(board.statics.flatMap((s) => s.memberIds));
+  const rank = (m: Member) => (m.role === role ? 0 : 1) + (m.className ? 0 : 0.5);
+  return board.members
+    .filter((m) => !assigned.has(m.userId) && !m.withdrawn)
+    .sort(
+      (a, b) =>
+        rank(a) - rank(b) ||
+        (a.className ?? "").localeCompare(b.className ?? "") ||
+        a.name.localeCompare(b.name),
+    );
 }

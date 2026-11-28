@@ -13,18 +13,18 @@ async function start(api = new FakeApi()) {
   await screen.findByRole("heading", { name: "Castle Siege" });
   return api;
 }
+const shiver = (name: string) => screen.getByRole("article", { name: `${name} shiver` });
 const member = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name},`) });
 describe("Shiver board interactions", () => {
-  it("tap selects a member, assigns them, and autosaves after one second", async () => {
+  it("tap a member, pick a shiver, and it autosaves after one second", async () => {
     const api = await start();
     fireEvent.click(member("Brutus"));
-    expect(member("Brutus")).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByRole("button", { name: "Place in Mako" }));
-    expect(
-      within(screen.getByRole("article", { name: "Mako shiver" })).getByRole("button", {
-        name: /^Brutus,/,
-      }),
-    ).toBeInTheDocument();
+    const sheet = await screen.findByRole("dialog");
+    expect(sheet).toHaveTextContent("Unassigned");
+    expect(within(sheet).getByRole("button", { name: "Move to Hammerhead" })).toBeDisabled();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Move to Mako" }));
+    expect(within(shiver("Mako")).getByRole("button", { name: /^Brutus,/ })).toBeInTheDocument();
+    expect(screen.getByText("Moved Brutus to Mako")).toBeInTheDocument();
     await waitFor(
       async () =>
         expect(
@@ -34,29 +34,68 @@ describe("Shiver board interactions", () => {
     );
     expect(screen.getByText("Saved")).toBeInTheDocument();
   });
-  it("moves between shivers then returns a member to the tray", async () => {
+  it("moves a placed member to another shiver, then back to the tray", async () => {
     await start();
     fireEvent.click(member("Aegis"));
-    fireEvent.click(screen.getByRole("button", { name: "Place in Tiger" }));
-    expect(
-      within(screen.getByRole("article", { name: "Tiger shiver" })).getByRole("button", {
-        name: /^Aegis,/,
-      }),
-    ).toBeInTheDocument();
+    const sheet = await screen.findByRole("dialog");
+    expect(sheet).toHaveTextContent("In Hammerhead");
+    expect(within(sheet).queryByRole("button", { name: "Move to Hammerhead" })).toBeNull();
+    expect(within(sheet).getByRole("button", { name: "Move to Tiger" })).toHaveTextContent(
+      "Needs Tank",
+    );
+    fireEvent.click(within(sheet).getByRole("button", { name: "Move to Tiger" }));
+    expect(within(shiver("Tiger")).getByRole("button", { name: /^Aegis,/ })).toBeInTheDocument();
     fireEvent.click(member("Aegis"));
-    fireEvent.click(screen.getByRole("button", { name: /Return selected member/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Back to tray" }));
     expect(
       within(screen.getByRole("complementary")).getByRole("button", { name: /^Aegis,/ }),
     ).toBeInTheDocument();
+    expect(screen.getByText("Aegis back to tray")).toBeInTheDocument();
   });
-  it("refuses a full shiver and does not move the member", async () => {
+  it("undoes the last move", async () => {
     await start();
     fireEvent.click(member("Brutus"));
-    fireEvent.click(screen.getByRole("button", { name: "Place in Hammerhead" }));
-    expect(screen.getByText("This shiver is full (6/6)")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Move to Mako" }));
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(
       within(screen.getByRole("complementary")).getByRole("button", { name: /^Brutus,/ }),
     ).toBeInTheDocument();
+  });
+  it("fills an empty slot from a list of that role", async () => {
+    await start();
+    fireEvent.click(
+      within(shiver("Tiger")).getByRole("button", { name: "Pick a Healer for Tiger" }),
+    );
+    const sheet = await screen.findByRole("dialog");
+    expect(sheet).toHaveTextContent("Pick a Healer for Tiger");
+    expect(sheet).toHaveTextContent("2 unassigned Healer");
+    fireEvent.click(within(sheet).getByRole("button", { name: /^Elowen,/ }));
+    expect(within(shiver("Tiger")).getByRole("button", { name: /^Elowen,/ })).toBeInTheDocument();
+  });
+  it("locks a shiver so its members stay put, and unlocks it", async () => {
+    await start();
+    fireEvent.click(within(shiver("Mako")).getByRole("button", { name: "Lock Mako" }));
+    expect(within(shiver("Mako")).queryByRole("button", { name: /^Ironclad,/ })).toBeNull();
+    expect(within(shiver("Mako")).getByRole("list")).toHaveTextContent("IroncladPaladin");
+    fireEvent.click(member("Brutus"));
+    expect(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Move to Mako" }),
+    ).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    fireEvent.click(within(shiver("Mako")).getByRole("button", { name: "Unlock Mako" }));
+    expect(within(shiver("Mako")).getByRole("button", { name: /^Ironclad,/ })).toBeInTheDocument();
+  });
+  it("refuses a full shiver and does not move the member", async () => {
+    await start();
+    fireEvent.click(within(shiver("Tiger")).getByRole("button", { name: /^Sable,/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Move to Mako" }));
+    fireEvent.click(within(shiver("Tiger")).getByRole("button", { name: /^Draven,/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Move to Mako" }));
+    expect(within(shiver("Mako")).getAllByRole("button", { name: /DPS$/ })).toHaveLength(4);
+    fireEvent.click(member("Brutus"));
+    expect(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Move to Mako" }),
+    ).toBeDisabled();
   });
   it("shows composition warnings without blocking party placement", async () => {
     await start();
@@ -88,7 +127,7 @@ describe("Shiver board interactions", () => {
     const b = await api.getBoard("siege-01");
     await api.saveBoard("siege-01", { ...b, event: { ...b.event, title: "Updated Siege" } });
     fireEvent.click(member("Brutus"));
-    fireEvent.click(screen.getByRole("button", { name: "Place in Mako" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Move to Mako" }));
     expect(await screen.findByRole("alert", {}, { timeout: 2500 })).toHaveTextContent(
       "Another admin changed this board",
     );

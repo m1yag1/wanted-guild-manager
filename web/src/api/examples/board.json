@@ -187,17 +187,20 @@
     {
       "id": "s1",
       "name": "Hammerhead",
-      "memberIds": ["m1", "m4", "m8", "m9", "m10", "m11"]
+      "memberIds": ["m1", "m4", "m8", "m9", "m10", "m11"],
+      "locked": false
     },
     {
       "id": "s2",
       "name": "Mako",
-      "memberIds": ["m2", "m5", "m12", "m13"]
+      "memberIds": ["m2", "m5", "m12", "m13"],
+      "locked": false
     },
     {
       "id": "s3",
       "name": "Tiger",
-      "memberIds": ["m14", "m15"]
+      "memberIds": ["m14", "m15"],
+      "locked": false
     }
   ],
   "version": 1,
