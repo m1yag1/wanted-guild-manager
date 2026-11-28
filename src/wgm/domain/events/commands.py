@@ -11,6 +11,7 @@ from wgm.domain.discord.options import (
     CHANNEL,
     STRING,
     TEXT_CHANNEL,
+    boolean,
     choice,
     integer,
     text,
@@ -402,7 +403,7 @@ async def _remove(ctx: CommandContext, values: dict[str, Any]) -> InteractionRes
     )
 
 
-TYPE_ACTIONS = ("list", "add", "remove")
+TYPE_ACTIONS = ("list", "add", "remove", "statics")
 
 
 async def _types(ctx: CommandContext, values: dict[str, Any]) -> InteractionResponse:
@@ -414,6 +415,15 @@ async def _types(ctx: CommandContext, values: dict[str, Any]) -> InteractionResp
             case "add":
                 listed = await services(ctx).types.add(ctx.guild_id, name)
                 done = f"Added **{' '.join(name.split())}**. Event types now"
+            case "statics":
+                if "on" not in values:
+                    return private_reply("Give `on:True` or `on:False` with statics.")
+                kind = await services(ctx).types.set_statics(
+                    ctx.guild_id, name, bool(values["on"])
+                )
+                listed = await services(ctx).types.listed(ctx.guild_id)
+                state = "on" if kind.statics else "off"
+                done = f"Statics are {state} for **{kind.name}**. Event types now"
             case "remove":
                 listed = await services(ctx).types.remove(ctx.guild_id, name, ctx.now)
                 done = (
@@ -424,8 +434,14 @@ async def _types(ctx: CommandContext, values: dict[str, Any]) -> InteractionResp
                 done = "This server's event types"
     except EventInputError as error:
         return private_reply(str(error))
-    names = ", ".join(t.name for t in listed) or "none yet. Add one with `action:add`"
+    names = ", ".join(_type_label(t) for t in listed)
+    names = names or "none yet. Add one with `action:add`"
     return private_reply(f"{done}: {names}")
+
+
+def _type_label(kind: EventType) -> str:
+    """Siege, or Guild Bosses (no statics)."""
+    return kind.name if kind.statics else f"{kind.name} (no statics)"
 
 
 async def setup_line(ctx: CommandContext) -> str:
@@ -533,7 +549,7 @@ SUBCOMMANDS = (
     ),
     Subcommand(
         ("event", "types"),
-        "List, add or remove this server's kinds of event",
+        "List, add or remove this server's kinds of event, or turn statics on or off",
         _types,
         (ADMIN_ROLE,),
         [
@@ -541,10 +557,15 @@ SUBCOMMANDS = (
             _optional(
                 text(
                     "name",
-                    "The type to add or remove, such as Siege",
+                    "The type to add, remove or change, such as Siege",
                     max_length=32,
                     autocomplete=True,
                 )
+            ),
+            boolean(
+                "on",
+                "With action:statics, whether its events use statics",
+                required=False,
             ),
         ],
         suggest=suggest,

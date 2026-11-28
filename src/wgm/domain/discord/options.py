@@ -9,6 +9,7 @@ SUB_COMMAND = 1
 SUB_COMMAND_GROUP = 2
 STRING = 3
 INTEGER = 4
+BOOLEAN = 5
 USER = 6
 CHANNEL = 7
 TEXT_CHANNEL = 0
@@ -47,3 +48,13 @@ def integer(
 def user(name: str, description: str) -> dict[str, Any]:
     """A required server member."""
     return {"type": USER, "name": name, "description": description, "required": True}
+
+
+def boolean(name: str, description: str, *, required: bool) -> dict[str, Any]:
+    """A True or False choice."""
+    return {
+        "type": BOOLEAN,
+        "name": name,
+        "description": description,
+        "required": required,
+    }

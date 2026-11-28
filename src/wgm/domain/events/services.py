@@ -333,7 +333,10 @@ class EventTypeService(
             starters = await self.repository.owned_by(None)
             found = list(
                 await self.create_many(
-                    [EventType(guild_id=guild_id, name=t.name) for t in starters]
+                    [
+                        EventType(guild_id=guild_id, name=t.name, statics=t.statics)
+                        for t in starters
+                    ]
                 )
             )
         return found
@@ -378,6 +381,18 @@ class EventTypeService(
         found.archived_at = now
         await self.update(found)
         return await self.listed(guild_id)
+
+    async def set_statics(self, guild_id: str, name: str, on: bool) -> EventType:
+        """Turn statics (6-person parties) on or off for a listed type.
+
+        Raises:
+            EventInputError: It isn't on the list.
+        """
+        found = await self.find(guild_id, name)
+        if found is None:
+            raise EventInputError(f"**{name.strip()}** isn't on the list.")
+        found.statics = on
+        return await self.update(found)
 
     async def unlisted(self, guild_id: str, name: str, now: datetime) -> EventType:
         """A type that's kept off the list, made archived if it's missing.

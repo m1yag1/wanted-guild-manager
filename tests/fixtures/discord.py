@@ -55,6 +55,13 @@ def sign(signing_key: SigningKey) -> Sign:
 MakeCommand = Callable[..., bytes]
 
 
+def _option_type(value: str | int | bool) -> int:
+    """Discord's option type: 5 boolean, 4 integer, 3 string."""
+    if isinstance(value, bool):
+        return 5
+    return 4 if isinstance(value, int) else 3
+
+
 @pytest.fixture
 def wgm_command(discord_payload: LoadPayload) -> MakeCommand:
     """A /wgm interaction body for a subcommand path, such as `event create`.
@@ -70,15 +77,15 @@ def wgm_command(discord_payload: LoadPayload) -> MakeCommand:
         permissions: str = "0",
         in_server: bool = True,
         nicks: dict[str, str] | None = None,
-        **values: str | int,
+        **values: str | int | bool,
     ) -> bytes:
         payload = json.loads(discord_payload("application_command"))
         options: list[dict[str, Any]] = [
-            {"name": name, "type": 4 if isinstance(value, int) else 3, "value": value}
+            {"name": name, "type": _option_type(value), "value": value}
             for name, value in values.items()
         ]
         for name in reversed(path.split()):
-            kind = 1 if not options or options[0]["type"] in (3, 4) else 2
+            kind = 1 if not options or options[0]["type"] in (3, 4, 5) else 2
             options = [{"name": name, "type": kind, "options": options}]
         payload["data"]["options"] = options
         if nicks:
