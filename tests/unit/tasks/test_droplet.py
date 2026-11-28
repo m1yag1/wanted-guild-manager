@@ -2,6 +2,7 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
+import attrs
 import pytest
 from invoke.context import Context
 
@@ -145,6 +146,19 @@ def test_provision_vars(config: DropletConfig) -> None:
         "port": 8001,
         "hostname": "staging.203-0-113-7.sslip.io",
     }
+
+
+def test_provision_vars_authorize_extra_keys_too(
+    config: DropletConfig, tmp_path: Path
+) -> None:
+    ci_key = tmp_path / "ci.pub"
+    ci_key.write_text("ssh-ed25519 AAAAci ci\n")
+
+    variables = provision_vars(attrs.evolve(config, extra_keys=(ci_key,)), IP)
+
+    assert variables["ssh_public_key"] == (
+        "ssh-ed25519 AAAAtest wgm\nssh-ed25519 AAAAci ci"
+    )
 
 
 def test_ansible_runs_playbooks_from_the_project(

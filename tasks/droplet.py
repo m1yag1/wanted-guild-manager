@@ -196,7 +196,11 @@ def provision_vars(config: DropletConfig, ip: str) -> dict[str, Any]:
     """Variables for `provision.yaml`."""
     return {
         "deploy_user": config.user,
-        "ssh_public_key": config.ssh_key_path.with_suffix(".pub").read_text().strip(),
+        # Every key the deploy user accepts; any other key is removed.
+        "ssh_public_key": "\n".join(
+            key.read_text().strip()
+            for key in (config.ssh_key_path.with_suffix(".pub"), *config.extra_keys)
+        ),
         "uv_version": config.uv_version,
         "python_version": config.python_version,
         "environments": [

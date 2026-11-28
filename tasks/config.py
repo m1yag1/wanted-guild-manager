@@ -46,13 +46,18 @@ class DropletConfig:
     uv_version: str
     python_version: str
     environments: dict[str, Environment]
+    extra_keys: tuple[Path, ...] = ()
+    """More public keys the deploy user accepts, such as the CI deploy key."""
 
     @classmethod
     def load(cls, path: Path = CONFIG_FILE) -> "DropletConfig":
         """Read the settings file. Unknown or missing keys are an error."""
         data = tomllib.loads(path.read_text())
+        droplet = dict(data["droplet"])
+        extra = tuple(ROOT / key for key in droplet.pop("extra_keys", []))
         return cls(
-            **data["droplet"],
+            **droplet,
+            extra_keys=extra,
             environments={
                 name: Environment(
                     name=name, subdomain=env["subdomain"], port=env["port"]

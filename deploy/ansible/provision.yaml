@@ -61,7 +61,7 @@
         groups: [adm, systemd-journal]
         append: true
 
-    - name: Authorize the project SSH key for the deploy user
+    - name: Authorize the project and CI SSH keys for the deploy user
       ansible.posix.authorized_key:
         user: "{{ deploy_user }}"
         key: "{{ ssh_public_key }}"
