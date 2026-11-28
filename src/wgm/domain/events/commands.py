@@ -41,6 +41,7 @@ from wgm.domain.events.services import (
     parse_start,
     reschedule,
 )
+from wgm.domain.statics.buttons import build_buttons
 
 
 def services(ctx: CommandContext) -> EventServices:
@@ -128,7 +129,10 @@ async def _list(ctx: CommandContext, values: dict[str, Any]) -> InteractionRespo
         )
         for event in upcoming
     ]
-    return private_reply("\n\n".join(posts) or "No upcoming events.")
+    reply = private_reply("\n\n".join(posts) or "No upcoming events.")
+    if admin and "static" in ctx.plugins.names and reply.data:
+        reply.data.components = build_buttons(upcoming) or None
+    return reply
 
 
 async def _channel(ctx: CommandContext, values: dict[str, Any]) -> InteractionResponse:

@@ -4,8 +4,10 @@ The builder page and the slash commands both use these, so the rules live in
 one place.
 """
 
+import hashlib
+import secrets
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
 from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
@@ -14,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from wgm.db.models import (
     STATIC_SIZE,
+    BuilderLink,
     Event,
     Signup,
     SignupStatus,
@@ -22,7 +25,10 @@ from wgm.db.models import (
     StaticMember,
 )
 from wgm.db.models.static import NAME_LENGTH
-from wgm.domain.statics.repositories import StaticBoardRepository
+from wgm.domain.statics.repositories import (
+    BuilderLinkRepository,
+    StaticBoardRepository,
+)
 
 PLACEABLE = (SignupStatus.ATTENDING, SignupStatus.TENTATIVE)
 """Answers that put a member on the builder's list."""
@@ -239,9 +245,63 @@ class StaticBoardService(
         return names
 
 
+LINK_LIFETIME = timedelta(minutes=10)
+
+
+class LinkError(ValueError):
+    """The link can't be used; the message says why."""
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+class BuilderLinkService(
+    SQLAlchemyAsyncRepositoryService[BuilderLink, BuilderLinkRepository]
+):
+    """One-time links that open the builder for one admin and one event."""
+
+    repository_type = BuilderLinkRepository
+
+    async def issue(
+        self, guild_id: str, user_id: str, event_id: UUID, now: datetime
+    ) -> str:
+        """A new link token, good once for `LINK_LIFETIME`. Only its hash is kept."""
+        token = secrets.token_urlsafe(32)
+        await self.create(
+            BuilderLink(
+                token_hash=_hash(token),
+                guild_id=guild_id,
+                user_id=user_id,
+                event_id=event_id,
+                expires_at=now + LINK_LIFETIME,
+            )
+        )
+        return token
+
+    async def redeem(self, token: str, now: datetime) -> BuilderLink:
+        """Use a link: it can't be used again.
+
+        Raises:
+            LinkError: The token is unknown, already used or expired.
+        """
+        link = await self.get_one_or_none(token_hash=_hash(token))
+        if link is None or link.used_at is not None:
+            raise LinkError(
+                "This link isn't valid. Get a new one with /wgm static build."
+            )
+        if link.expires_at <= now:
+            raise LinkError(
+                "This link has expired. Get a new one with /wgm static build."
+            )
+        link.used_at = now
+        return await self.update(link)
+
+
 class StaticServices:
     """The statics services, sharing one database session."""
 
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self.boards = StaticBoardService(session=session)
+        self.links = BuilderLinkService(session=session)

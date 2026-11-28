@@ -20,6 +20,7 @@ dependencies = [
 # Plugins WGM_PLUGINS can turn on (ADR 0013).
 [project.entry-points."wgm.plugins"]
 event = "wgm.domain.events.plugin:EventPlugin"
+static = "wgm.domain.statics.plugin:StaticPlugin"
 
 [dependency-groups]
 dev = [
