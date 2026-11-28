@@ -79,7 +79,8 @@ Routes so far:
 
 A React page in `web/` where admins sort sign-ups into statics (ADR 0015).
 It starts from a Lovable draft and uses sample data (`FakeApi`) until the API
-exists.
+exists. `npm run build` writes it into `src/wgm/web/`, which the wheel carries
+and the app serves at `/builder/`; `inv deploy` builds it for you.
 
 ```bash
 npm --prefix web run dev     # http://localhost:5173/builder/

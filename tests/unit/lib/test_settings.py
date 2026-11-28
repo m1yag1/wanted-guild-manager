@@ -88,3 +88,11 @@ def test_discord_api_url_can_point_elsewhere() -> None:
     settings = Settings.from_env({KEY: "abc", "WGM_DISCORD_API_URL": "http://x"})
 
     assert settings.discord.api_url == "http://x"
+
+
+def test_the_builder_page_is_inside_the_package_unless_moved() -> None:
+    default = Settings.from_env({KEY: "abc"}).web_dir
+    moved = Settings.from_env({KEY: "abc", "WGM_WEB_DIR": "/srv/web"}).web_dir
+
+    assert default.parts[-2:] == ("wgm", "web")
+    assert moved == Path("/srv/web")

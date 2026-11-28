@@ -15,6 +15,7 @@ from litestar.datastructures import State
 
 from wgm.db import models  # noqa: F401  (registers the tables)
 from wgm.db.config import database_config
+from wgm.domain.builder.pages import builder_pages
 from wgm.domain.discord.client import DiscordClient
 from wgm.domain.discord.controllers import DiscordController
 from wgm.domain.system.controllers import SystemController
@@ -57,7 +58,11 @@ def create_app(settings: Settings | None = None) -> Litestar:
             yield
 
     return Litestar(
-        route_handlers=[SystemController, DiscordController],
+        route_handlers=[
+            SystemController,
+            DiscordController,
+            *builder_pages(settings.web_dir),
+        ],
         plugins=[plugins.granian, SQLAlchemyPlugin(config=db)],
         lifespan=[discord_client, plugin_jobs],
         state=State({"settings": settings, "db_config": db, "plugins": wgm_plugins}),

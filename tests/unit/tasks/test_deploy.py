@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from invoke.context import Context
 
-from tasks.config import DropletConfig
+from tasks.config import ROOT, DropletConfig
 from tasks.deploy import (
     KEEP_RELEASES,
     Build,
@@ -51,8 +51,9 @@ def test_builds_a_wheel_and_pinned_requirements(
     out_dir.mkdir()
     (out_dir / "stale.whl").write_text("")
     uv = _uv(fake_command, out_dir)
+    npm = fake_command("npm")
 
-    built = build(Shell(Context()), "v1", out_dir, str(uv.path))
+    built = build(Shell(Context()), "v1", out_dir, str(uv.path), str(npm.path))
 
     assert built.wheel.name.startswith("wanted_guild_manager")
     assert built.requirements == out_dir / "requirements.txt"
@@ -60,6 +61,9 @@ def test_builds_a_wheel_and_pinned_requirements(
     export = uv.args()[1]
     assert export[:2] == ["export", "--frozen"]
     assert "--no-dev" in export
+    web = [args[2:] for args in npm.args()]
+    assert web == [["ci"], ["run", "build"]]  # the page, before the wheel
+    assert npm.args()[0][:2] == ["--prefix", str(ROOT / "web")]
 
 
 def test_finds_the_secrets_file(tmp_path: Path, config: DropletConfig) -> None:
@@ -98,6 +102,7 @@ def test_release_task_builds_and_runs_the_deploy_playbook(
     uv = _uv(fake_command, out_dir)
     git = fake_command("git", [("describe", {"stdout": "v0.2.0\n"})])
     playbook = fake_command("ansible-playbook")
+    npm = fake_command("npm")
     secrets = tmp_path / ".env.staging"
     secrets.write_text("WGM_DISCORD_PUBLIC_KEY=abc\n")
 
@@ -106,6 +111,7 @@ def test_release_task_builds_and_runs_the_deploy_playbook(
         env="staging",
         ansible=str(playbook.path),
         uv=str(uv.path),
+        npm=str(npm.path),
         git=str(git.path),
         config_file=str(config_file),
         inventory=str(written_inventory),
