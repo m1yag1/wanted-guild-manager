@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from advanced_alchemy.alembic.commands import AlembicCommands
+from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 from litestar import Litestar
 from litestar.testing import AsyncTestClient
 from nacl.signing import SigningKey
@@ -27,6 +28,14 @@ def anyio_backend() -> str:
 def database_url(tmp_path: Path) -> str:
     """A SQLite database in a temporary folder."""
     return f"sqlite+aiosqlite:///{tmp_path / 'wgm.db'}"
+
+
+@pytest.fixture
+def db_config(database_url: str) -> SQLAlchemyAsyncConfig:
+    """A migrated database. Migrations run before an async test starts."""
+    config = database_config(database_url)
+    AlembicCommands(sqlalchemy_config=config).upgrade()
+    return config
 
 
 @pytest.fixture

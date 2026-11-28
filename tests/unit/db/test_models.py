@@ -1,34 +1,22 @@
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
-from advanced_alchemy.alembic.commands import AlembicCommands
 from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 from sqlalchemy import select, text
 
-from wgm.db.config import database_config
 from wgm.db.models import Event, Signup, SignupStatus
 
 STARTS = datetime(2026, 12, 5, 20, 0, tzinfo=UTC)
 
 
-@pytest.fixture
-def config(tmp_path: Path) -> SQLAlchemyAsyncConfig:
-    """A migrated database. Migrations run before the async test starts."""
-    config = database_config(f"sqlite+aiosqlite:///{tmp_path / 'models.db'}")
-    AlembicCommands(sqlalchemy_config=config).upgrade()
-    return config
-
-
 @pytest.mark.anyio
 async def test_events_keep_their_signups_and_delete_them(
-    config: SQLAlchemyAsyncConfig,
+    db_config: SQLAlchemyAsyncConfig,
 ) -> None:
-    async with config.get_session() as session:
+    async with db_config.get_session() as session:
         event = Event(
             guild_id="1",
             title="Siege night",
-            event_type="Siege",
             starts_at=STARTS,
             created_by="42",
         )

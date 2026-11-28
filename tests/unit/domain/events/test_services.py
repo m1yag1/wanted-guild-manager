@@ -2,10 +2,8 @@ from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
-from advanced_alchemy.alembic.commands import AlembicCommands
 from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 
-from wgm.db.config import database_config
 from wgm.db.models import Event
 from wgm.domain.events.services import (
     EventInputError,
@@ -19,18 +17,10 @@ from wgm.domain.events.services import (
 NOW = datetime(2026, 11, 27, 12, 0, tzinfo=UTC)
 
 
-@pytest.fixture
-def config(database_url: str) -> SQLAlchemyAsyncConfig:
-    config = database_config(database_url)
-    AlembicCommands(sqlalchemy_config=config).upgrade()
-    return config
-
-
 def _event(title: str, hours: int, guild: str = "1", **extra: object) -> Event:
     return Event(
         guild_id=guild,
         title=title,
-        event_type="Siege",
         starts_at=NOW + timedelta(hours=hours),
         created_by="42",
         **extra,
@@ -39,9 +29,9 @@ def _event(title: str, hours: int, guild: str = "1", **extra: object) -> Event:
 
 @pytest.mark.anyio
 async def test_upcoming_lists_future_events_in_this_server_soonest_first(
-    config: SQLAlchemyAsyncConfig,
+    db_config: SQLAlchemyAsyncConfig,
 ) -> None:
-    async with config.get_session() as session:
+    async with db_config.get_session() as session:
         events = EventService(session=session)
         for event in [
             _event("Later", 48),
@@ -72,10 +62,10 @@ def test_a_close_time_already_passed_is_refused() -> None:
 
 @pytest.mark.anyio
 async def test_due_to_lock_finds_closed_posts_not_yet_locked(
-    config: SQLAlchemyAsyncConfig,
+    db_config: SQLAlchemyAsyncConfig,
 ) -> None:
     posted = {"channel_id": "7", "message_id": "8"}
-    async with config.get_session() as session:
+    async with db_config.get_session() as session:
         events = EventService(session=session)
         for event in [
             _event("Closed", 1, closes_at=NOW - timedelta(minutes=1), **posted),
@@ -98,9 +88,9 @@ async def test_due_to_lock_finds_closed_posts_not_yet_locked(
 
 @pytest.mark.anyio
 async def test_close_minutes_default_to_30_and_can_change(
-    config: SQLAlchemyAsyncConfig,
+    db_config: SQLAlchemyAsyncConfig,
 ) -> None:
-    async with config.get_session() as session:
+    async with db_config.get_session() as session:
         guilds = GuildSettingsService(session=session)
         before = await guilds.for_guild("1")
         await guilds.set_close_minutes("1", 60)
@@ -171,9 +161,9 @@ def test_closed_sign_ups_reopen_when_moved_later_or_stay_closed() -> None:
 
 @pytest.mark.anyio
 async def test_in_guild_finds_events_only_in_their_server(
-    config: SQLAlchemyAsyncConfig,
+    db_config: SQLAlchemyAsyncConfig,
 ) -> None:
-    async with config.get_session() as session:
+    async with db_config.get_session() as session:
         events = EventService(session=session)
         event = await events.create(_event("Siege", 2))
 
@@ -186,9 +176,9 @@ async def test_in_guild_finds_events_only_in_their_server(
 
 @pytest.mark.anyio
 async def test_removing_someone_not_on_the_roster_changes_nothing(
-    config: SQLAlchemyAsyncConfig,
+    db_config: SQLAlchemyAsyncConfig,
 ) -> None:
-    async with config.get_session() as session:
+    async with db_config.get_session() as session:
         events = EventService(session=session)
         event = await events.create(_event("Siege", 2))
 
