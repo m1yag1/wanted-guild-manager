@@ -85,6 +85,7 @@ and the app serves at `/builder/`; `inv deploy` builds it for you.
 ```bash
 npm --prefix web run dev     # http://localhost:5173/builder/
 npm --prefix web run check   # prettier, eslint, tests with coverage, build
+npm --prefix web run e2e     # Playwright on a phone and a desktop (before push)
 ```
 
 Components get the API through `ApiProvider`, so tests pass `FakeApi`, an
