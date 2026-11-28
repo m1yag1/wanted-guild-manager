@@ -42,6 +42,11 @@ class EventType(UUIDAuditBase):
         DateTimeUTC(timezone=True), default=None
     )
     """When an admin removed it from the list. Events that use it keep it."""
+    statics: Mapped[bool] = mapped_column(default=True, server_default="1")
+    """Whether its events are split into statics (6-person parties).
+
+    Off for one big group, such as Guild Bosses.
+    """
 
 
 class SharkFact(UUIDAuditBase):

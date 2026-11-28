@@ -21,7 +21,7 @@ from wgm.domain.events.services import EventTypeService
 ADMIN = {"roles": (ADMIN_ROLE_ID,)}
 EVENT = {"title": "Rift run", "date": "2099-12-05", "time": "20:00"}
 NOW = datetime(2026, 11, 28, tzinfo=UTC)
-DEFAULTS = "Boonstone, Guild Bosses, Inter-server, Riftstone, Siege"
+DEFAULTS = "Boonstone, Guild Bosses (no statics), Inter-server, Riftstone, Siege"
 
 
 @pytest.fixture(autouse=True)
@@ -59,7 +59,7 @@ async def test_servers_start_with_the_defaults_and_removed_types_come_back(
         test = await types.unlisted("1", "Test", NOW)
         again = await types.unlisted("1", "Test", NOW)
 
-    assert ", ".join(first) == DEFAULTS
+    assert ", ".join(first) == DEFAULTS.replace(" (no statics)", "")
     assert siege is not None
     assert siege.name == "Siege"
     assert gone is None
@@ -106,7 +106,7 @@ async def test_admins_list_add_and_remove_types(
 async def test_an_empty_list_says_how_to_add_one(
     interact: Interact, wgm_command: MakeCommand
 ) -> None:
-    for name in DEFAULTS.split(", "):
+    for name in DEFAULTS.replace(" (no statics)", "").split(", "):
         await interact(wgm_command("event types", action="remove", name=name, **ADMIN))
 
     listed = await interact(wgm_command("event types", action="list", **ADMIN))
@@ -179,3 +179,51 @@ async def test_type_options_suggest_the_servers_types(
     reply = await interact(_typing(wgm_command(command, **values), option))
 
     assert reply["data"]["choices"] == [{"name": "Riftstone", "value": "Riftstone"}]
+
+
+@pytest.mark.anyio
+async def test_new_servers_copy_which_types_use_statics(
+    db_config: SQLAlchemyAsyncConfig,
+) -> None:
+    async with db_config.get_session() as session:
+        types = EventTypeService(session=session)
+        statics = {t.name: t.statics for t in await types.listed("1")}
+
+    assert statics == {
+        "Boonstone": True,
+        "Guild Bosses": False,
+        "Inter-server": True,
+        "Riftstone": True,
+        "Siege": True,
+    }
+
+
+@pytest.mark.anyio
+async def test_admins_turn_statics_on_and_off(
+    interact: Interact, wgm_command: MakeCommand
+) -> None:
+    off = await interact(
+        wgm_command("event types", action="statics", name="siege", on=False, **ADMIN)
+    )
+    on = await interact(
+        wgm_command(
+            "event types", action="statics", name="Guild Bosses", on=True, **ADMIN
+        )
+    )
+    missing = await interact(
+        wgm_command("event types", action="statics", name="Arena", on=True, **ADMIN)
+    )
+    no_on = await interact(
+        wgm_command("event types", action="statics", name="Siege", **ADMIN)
+    )
+
+    assert _content(off) == (
+        "Statics are off for **Siege**. Event types now: Boonstone, "
+        "Guild Bosses (no statics), Inter-server, Riftstone, Siege (no statics)"
+    )
+    assert _content(on) == (
+        "Statics are on for **Guild Bosses**. Event types now: Boonstone, "
+        "Guild Bosses, Inter-server, Riftstone, Siege (no statics)"
+    )
+    assert _content(missing) == "**Arena** isn't on the list."
+    assert _content(no_on) == "Give `on:True` or `on:False` with statics."

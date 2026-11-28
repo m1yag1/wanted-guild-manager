@@ -14,3 +14,4 @@
 * [ADR-0012](0012-lint-and-format-python-with-ruff-enforced-by-pre-commit-hooks.md) - Lint And Format Python With Ruff Enforced By Pre Commit Hooks - accepted
 * [ADR-0013](0013-group-commands-into-plugins-turned-on-by-settings.md) - Group Commands Into Plugins Turned On By Settings - proposed
 * [ADR-0014](0014-deploy-staging-from-github-actions.md) - Deploy Staging From Github Actions - proposed
+* [ADR-0015](0015-build-statics-in-a-web-page-opened-from-discord.md) - Build Statics In A Web Page Opened From Discord - proposed
