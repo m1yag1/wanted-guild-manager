@@ -43,6 +43,12 @@ jobs:
           python-version: "3.13"
           enable-cache: true
 
+      - uses: actions/setup-node@v6 # builds the static builder page
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
       - name: Install dependencies
         run: uv sync --locked
 

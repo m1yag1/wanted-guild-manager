@@ -41,6 +41,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/wgm"]
+# The built static builder page is ignored by git but ships in the wheel.
+artifacts = ["src/wgm/web/**"]
 
 [tool.adr]
 dir = "docs/decisions"

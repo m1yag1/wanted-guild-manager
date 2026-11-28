@@ -47,10 +47,16 @@ def current_version(shell: Shell, git: str = "git") -> str:
     return version
 
 
-def build(shell: Shell, version: str, out_dir: Path, uv: str = "uv") -> Build:
-    """Build the wheel and export pinned requirements from uv.lock."""
+def build(
+    shell: Shell, version: str, out_dir: Path, uv: str = "uv", npm: str = "npm"
+) -> Build:
+    """Build the web page and the wheel that carries it, and export pinned
+    requirements from uv.lock."""
     shutil.rmtree(out_dir, ignore_errors=True)
     out_dir.mkdir(parents=True)
+    web = str(ROOT / "web")
+    shell.run([npm, "--prefix", web, "ci"])
+    shell.run([npm, "--prefix", web, "run", "build"])
     shell.run([uv, "build", "--wheel", "--out-dir", str(out_dir)])
     requirements = out_dir / "requirements.txt"
     shell.run(
@@ -109,6 +115,7 @@ HELP = {
     help=HELP
     | {
         "uv": "Path to uv.",
+        "npm": "Path to npm.",
         "git": "Path to git.",
         "secrets": "Secrets file to install (default .env.<env>).",
         "build_dir": "Where to build the wheel (default dist/release).",
@@ -121,6 +128,7 @@ def release_task(
     env: str = "staging",
     ansible: str = "ansible-playbook",
     uv: str = "uv",
+    npm: str = "npm",
     git: str = "git",
     config_file: str = str(CONFIG_FILE),
     inventory: str = str(INVENTORY),
@@ -134,7 +142,7 @@ def release_task(
     ip = read_ip(Path(inventory))
     secrets_file = Path(secrets) if secrets else env_file(environment)
     shell = Shell(c)
-    built = build(shell, current_version(shell, git), Path(build_dir), uv)
+    built = build(shell, current_version(shell, git), Path(build_dir), uv, npm)
     say(f"Deploying {built.version} to {env} ({environment.hostname(ip)})...")
     Ansible(ansible_shell(c), config, Path(inventory), ansible).play(
         "deploy.yaml",

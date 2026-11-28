@@ -4,6 +4,8 @@ dist/
 coverage/
 
 # Python
+# Static builder page, built from web/ by npm run build
+src/wgm/web/
 .venv/
 __pycache__/
 .pytest_cache/

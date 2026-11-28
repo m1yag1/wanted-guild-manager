@@ -7,6 +7,8 @@ import { defineConfig } from "vite";
 // The app serves the built page at /builder; in dev, /api goes to `litestar run`.
 export default defineConfig({
   base: "/builder/",
+  // Into the Python package, so the wheel carries the page (see pyproject.toml).
+  build: { outDir: "../src/wgm/web", emptyOutDir: true },
   plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },
   server: { proxy: { "/api": "http://127.0.0.1:8000" } },
