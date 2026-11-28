@@ -134,6 +134,35 @@ button {
   padding: 18px;
   transition: border-color 160ms;
 }
+.party-card.locked {
+  border-color: color-mix(in oklch, var(--primary) 45%, var(--border));
+}
+.locked-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 10px 0 4px;
+  font-size: 12px;
+}
+.locked-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.destination {
+  min-height: 49px;
+  width: 100%;
+  justify-content: flex-start;
+  border: 1px solid var(--border);
+  background: var(--secondary);
+}
+.destination.needs {
+  border-color: var(--healer);
+  color: var(--healer);
+}
+.destination:disabled {
+  opacity: 0.5;
+}
 .drop-active {
   border-color: var(--primary);
   box-shadow: 0 0 0 1px var(--primary);
@@ -404,7 +433,9 @@ button {
     top: auto;
     bottom: 0;
     left: 0;
-    transform: none;
+    /* Undo the dialog's centering (Tailwind's translate utilities). */
+    --tw-translate-x: 0;
+    --tw-translate-y: 0;
     max-width: 100%;
     border-radius: 12px 12px 0 0;
   }

@@ -25,19 +25,26 @@ import {
   Anchor,
   Pencil,
   LoaderCircle,
+  Lock,
+  LockOpen,
 } from "lucide-react";
 import type { Board, Member, Role, Static } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   balance,
+  candidates,
   deleteShiver,
+  destinations,
+  type Destination,
   emptyRoles,
   moveMember,
   newShiver,
   renameShiver,
   roles,
+  shiverOf,
   targets,
+  toggleLock,
   warnings,
 } from "@/board/logic";
 import { useBoard } from "@/board/use-board";
@@ -54,108 +61,139 @@ function Shark() {
 function Party({
   party,
   board,
-  selected,
-  select,
-  place,
+  open,
+  pick,
   remove,
   rename,
+  lock,
   shake,
 }: {
   party: Static;
   board: Board;
-  selected: string | null;
-  select: (id: string) => void;
-  place: (id: string | null) => void;
+  open: (id: string) => void;
+  pick: (role: Role) => void;
   remove: () => void;
   rename: (name: string) => void;
+  lock: () => void;
   shake: boolean;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: party.id });
+  const { setNodeRef, isOver } = useDroppable({ id: party.id, disabled: party.locked });
   const counts = balance(board, party);
   const issues = warnings(board, party);
+  const members = party.memberIds.flatMap((id) => {
+    const member = board.members.find((m) => m.userId === id);
+    return member ? [member] : [];
+  });
+  const LockIcon = party.locked ? Lock : LockOpen;
   return (
     <article
       ref={setNodeRef}
-      className={`party-card ${isOver ? "drop-active" : ""} ${shake ? "shake" : ""}`}
+      className={`party-card ${party.locked ? "locked" : ""} ${isOver ? "drop-active" : ""} ${shake ? "shake" : ""}`}
       aria-label={`${party.name} shiver`}
-      onClick={(e) => {
-        if (selected && !(e.target as HTMLElement).closest("button,input")) place(party.id);
-      }}
     >
       <div className="flex items-center gap-2">
-        <Anchor size={17} className="text-primary" />
-        <input
-          aria-label={`Rename ${party.name}`}
-          className="name-input"
-          value={party.name}
-          maxLength={40}
-          onChange={(e) => rename(e.target.value)}
-        />
-        <Pencil size={12} className="shrink-0 text-muted-foreground" />
+        <Anchor size={17} className="shrink-0 text-primary" />
+        {party.locked ? (
+          <h3 className="name-input">{party.name}</h3>
+        ) : (
+          <>
+            <input
+              aria-label={`Rename ${party.name}`}
+              className="name-input"
+              value={party.name}
+              maxLength={40}
+              onChange={(e) => rename(e.target.value)}
+            />
+            <Pencil size={12} className="shrink-0 text-muted-foreground" />
+          </>
+        )}
         <Button
           variant="ghost"
           size="icon"
-          className="shrink-0 text-muted-foreground"
-          title={`Delete ${party.name}`}
-          aria-label={`Delete ${party.name}`}
-          onClick={remove}
+          className={`shrink-0 ${party.locked ? "text-primary" : "text-muted-foreground"}`}
+          aria-label={`${party.locked ? "Unlock" : "Lock"} ${party.name}`}
+          aria-pressed={party.locked}
+          onClick={lock}
         >
-          <Trash2 />
+          <LockIcon />
         </Button>
+        {!party.locked && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0 text-muted-foreground"
+            aria-label={`Delete ${party.name}`}
+            onClick={remove}
+          >
+            <Trash2 />
+          </Button>
+        )}
       </div>
-      <div className="mb-4 mt-1 grid grid-cols-3 gap-1.5">
-        {roles.map((role) => {
-          const Icon = roleIcons[role];
-          const filled = counts[role] === targets[role];
-          return (
-            <span key={role} className={`role-pill ${filled ? "filled" : ""}`}>
-              <Icon size={12} />
-              <span>
-                {role} {counts[role]}/{targets[role]}
-                {counts[role] < targets[role] ? " needed" : ""}
-              </span>
-            </span>
-          );
-        })}
-      </div>
-      <div className="flex flex-col gap-2">
-        {party.memberIds.map((id) => {
-          const member = board.members.find((m) => m.userId === id);
-          return member ? (
-            <MemberChip key={id} member={member} selected={selected === id} onSelect={select} />
-          ) : null;
-        })}
-        {emptyRoles(board, party).map((role, i) => {
-          const Icon = roleIcons[role];
-          return (
-            <Button
-              key={`empty-${i}`}
-              variant="ghost"
-              className="empty-slot"
-              aria-label={`Place in ${party.name}, ${role} slot ${i + 1}`}
-              onClick={() => place(party.id)}
-            >
-              <Icon size={15} />
-              <span>{role} needed</span>
-              <Plus size={14} className="ml-auto" />
-            </Button>
-          );
-        })}
-      </div>
-      <div className="mt-3 flex items-center justify-between gap-2">
-        <span className="text-[11px] text-muted-foreground">
-          {party.memberIds.length} of 6 members
-        </span>
-        <Button
-          variant="ghost"
-          className="h-11 px-2 text-xs text-primary"
-          aria-label={`Place in ${party.name}`}
-          onClick={() => place(party.id)}
-        >
-          {selected ? "Place member" : "Shiver"}
-          <ArrowUpRight />
-        </Button>
-      </div>
+      {party.locked ? (
+        <ul className="locked-list" aria-label={`${party.name} members`}>
+          {members.map((member) => {
+            const Icon = roleIcons[member.role];
+            return (
+              <li key={member.userId} className={`role-${member.role.toLowerCase()}`}>
+                <Icon size={12} className="role-icon" />
+                <span className="member-name">{member.name}</span>
+                <strong className="member-class">{member.className ?? "No class"}</strong>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <>
+          <div className="mb-4 mt-1 grid grid-cols-3 gap-1.5">
+            {roles.map((role) => {
+              const Icon = roleIcons[role];
+              const filled = counts[role] === targets[role];
+              return (
+                <span key={role} className={`role-pill ${filled ? "filled" : ""}`}>
+                  <Icon size={12} />
+                  <span>
+                    {role} {counts[role]}/{targets[role]}
+                    {counts[role] < targets[role] ? " needed" : ""}
+                  </span>
+                </span>
+              );
+            })}
+          </div>
+          <div className="flex flex-col gap-2">
+            {members.map((member) => (
+              <MemberChip key={member.userId} member={member} onSelect={open} />
+            ))}
+            {emptyRoles(board, party).map((role, i) => {
+              const Icon = roleIcons[role];
+              return (
+                <Button
+                  key={`empty-${i}`}
+                  variant="ghost"
+                  className="empty-slot"
+                  aria-label={`Pick a ${role} for ${party.name}`}
+                  onClick={() => pick(role)}
+                >
+                  <Icon size={15} />
+                  <span>{role} needed</span>
+                  <Plus size={14} className="ml-auto" />
+                </Button>
+              );
+            })}
+            {party.memberIds.length < 6 && emptyRoles(board, party).length === 0 && (
+              <Button
+                variant="ghost"
+                className="empty-slot"
+                aria-label={`Pick a member for ${party.name}`}
+                onClick={() => pick("DPS")}
+              >
+                <Users size={15} />
+                <span>Open slot</span>
+                <Plus size={14} className="ml-auto" />
+              </Button>
+            )}
+          </div>
+        </>
+      )}
       {issues.length > 0 ? (
         <div className="party-warning">
           <AlertTriangle size={13} className="shrink-0" />
@@ -164,7 +202,7 @@ function Party({
       ) : (
         <div className="party-warning text-healer">
           <Check size={13} />
-          <span>Ready for battle</span>
+          <span>{party.locked ? "Locked and ready" : "Ready for battle"}</span>
         </div>
       )}
     </article>
@@ -172,28 +210,18 @@ function Party({
 }
 function Tray({
   members,
-  selected,
-  select,
-  unassign,
+  open,
   filter,
   setFilter,
 }: {
   members: Member[];
-  selected: string | null;
-  select: (id: string) => void;
-  unassign: () => void;
+  open: (id: string) => void;
   filter: Role | "All";
   setFilter: (value: Role | "All") => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: "tray" });
   return (
-    <aside
-      ref={setNodeRef}
-      className={`tray ${isOver ? "drop-active" : ""}`}
-      onClick={(e) => {
-        if (selected && !(e.target as HTMLElement).closest("button")) unassign();
-      }}
-    >
+    <aside ref={setNodeRef} className={`tray ${isOver ? "drop-active" : ""}`}>
       <div className="tray-head">
         <div className="flex items-center justify-between">
           <h2 className="section-title">Unassigned</h2>
@@ -215,12 +243,6 @@ function Tray({
             </Button>
           ))}
         </div>
-        {selected && (
-          <Button variant="outline" className="mt-3 w-full" onClick={unassign}>
-            Return selected member to tray
-            <ArrowLeft />
-          </Button>
-        )}
       </div>
       <div className="tray-body">
         {roles
@@ -239,12 +261,7 @@ function Tray({
                 </div>
                 <div className="flex flex-col gap-2">
                   {group.map((member) => (
-                    <MemberChip
-                      key={member.userId}
-                      member={member}
-                      selected={selected === member.userId}
-                      onSelect={select}
-                    />
+                    <MemberChip key={member.userId} member={member} onSelect={open} />
                   ))}
                   {group.length === 0 && (
                     <p className="py-3 text-xs text-muted-foreground">
@@ -259,15 +276,120 @@ function Tray({
     </aside>
   );
 }
+const STATUS_LABEL: Record<Destination["status"], string> = {
+  needs: "Needs",
+  open: "Open",
+  full: "Full",
+  locked: "Locked",
+};
+/** What to do with one member: move them to another shiver or back to the tray. */
+function MemberSheet({
+  board,
+  member,
+  close,
+  place,
+}: {
+  board: Board;
+  member: Member;
+  close: () => void;
+  place: (target: string | null) => void;
+}) {
+  const current = shiverOf(board, member.userId);
+  return (
+    <Dialog open onOpenChange={(open) => !open && close()}>
+      <DialogContent className="publish-sheet">
+        <div
+          className={`member-chip role-${member.role.toLowerCase()} pointer-events-none mr-10 flex w-auto items-center`}
+        >
+          <MemberContent member={member} />
+        </div>
+        <DialogTitle>{current ? `In ${current.name}` : "Unassigned"}</DialogTitle>
+        <DialogDescription>
+          {current ? "Move to another shiver:" : "Place in a shiver:"}
+        </DialogDescription>
+        <div className="flex flex-col gap-2">
+          {destinations(board, member).map(({ party, status }) => (
+            <Button
+              key={party.id}
+              variant="ghost"
+              className={`destination ${status}`}
+              disabled={status === "full" || status === "locked"}
+              aria-label={`Move to ${party.name}`}
+              onClick={() => place(party.id)}
+            >
+              <Anchor size={15} />
+              <span className="font-semibold">{party.name}</span>
+              <span className="ml-auto text-xs">
+                {STATUS_LABEL[status]}
+                {status === "needs" ? ` ${member.role}` : ""} · {party.memberIds.length}/6
+              </span>
+            </Button>
+          ))}
+          {board.statics.length === 0 && (
+            <p className="text-sm text-muted-foreground">Make a shiver first.</p>
+          )}
+          {current && (
+            <Button variant="outline" onClick={() => place(null)}>
+              <ArrowLeft />
+              Back to tray
+            </Button>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+/** Members to fill an empty slot with, that slot's role first. */
+function PickSheet({
+  board,
+  party,
+  role,
+  close,
+  place,
+}: {
+  board: Board;
+  party: Static;
+  role: Role;
+  close: () => void;
+  place: (id: string) => void;
+}) {
+  const people = candidates(board, role);
+  const matching = people.filter((m) => m.role === role);
+  const others = people.filter((m) => m.role !== role);
+  const list = (members: Member[]) =>
+    members.map((member) => <MemberChip key={member.userId} member={member} onSelect={place} />);
+  return (
+    <Dialog open onOpenChange={(open) => !open && close()}>
+      <DialogContent className="publish-sheet">
+        <DialogTitle>
+          Pick a {role} for {party.name}
+        </DialogTitle>
+        <DialogDescription>
+          {matching.length
+            ? `${matching.length} unassigned ${role}`
+            : `No unassigned ${role} left.`}
+        </DialogDescription>
+        <div className="flex flex-col gap-2">{list(matching)}</div>
+        {others.length > 0 && (
+          <>
+            <h3 className="text-xs font-semibold uppercase text-muted-foreground">Other roles</h3>
+            <div className="flex flex-col gap-2">{list(others)}</div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
 export function ShiverBoard() {
   const { board, update, status, conflict, error, reload, publish, save } = useBoard("siege-01");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [picking, setPicking] = useState<{ party: string; role: Role } | null>(null);
   const [filter, setFilter] = useState<Role | "All">("All");
   const [active, setActive] = useState<string | null>(null);
   const [shake, setShake] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
   const [publishing, setPublishing] = useState(false);
-  const [notice, setNotice] = useState<{ text: string; url?: string } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; url?: string; undo?: Board } | null>(null);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
@@ -285,7 +407,7 @@ export function ShiverBoard() {
     : "";
   useEffect(() => {
     if (!notice || notice.url) return;
-    const t = setTimeout(() => setNotice(null), 4000);
+    const t = setTimeout(() => setNotice(null), notice.undo ? 6000 : 4000);
     return () => clearTimeout(t);
   }, [notice]);
   if (!board)
@@ -299,26 +421,36 @@ export function ShiverBoard() {
   const assigned = new Set(board.statics.flatMap((p) => p.memberIds));
   const unassigned = board.members.filter((m) => !assigned.has(m.userId));
   const issues = board.statics.flatMap((p) => warnings(board, p).map((w) => `${p.name}: ${w}`));
-  const selectedMember = board.members.find((m) => m.userId === selected);
-  const select = (id: string) => {
+  const chosenMember = board.members.find((m) => m.userId === chosen);
+  const pickingParty = board.statics.find((p) => p.id === picking?.party);
+  const open = (id: string) => {
     const m = board.members.find((m) => m.userId === id);
     if (m?.withdrawn) {
       setNotice({ text: "This member is no longer signed up" });
       return;
     }
-    setSelected(selected === id ? null : id);
+    setChosen(id);
   };
-  const place = (target: string | null, id = selected) => {
-    if (!id || conflict) return;
+  const place = (target: string | null, id: string) => {
+    setChosen(null);
+    setPicking(null);
+    if (conflict) return;
     const result = moveMember(board, id, target);
     if (result.error) {
       setNotice({ text: result.error });
       setShake(target);
       setTimeout(() => setShake(null), 350);
-    } else {
-      if (result.board !== board) update(result.board);
-      setSelected(null);
+      return;
     }
+    if (result.board === board) return;
+    update(result.board);
+    const name = board.members.find((m) => m.userId === id)?.name;
+    const where = board.statics.find((p) => p.id === target)?.name;
+    setNotice({ text: where ? `Moved ${name} to ${where}` : `${name} back to tray`, undo: board });
+  };
+  const undo = (before: Board) => {
+    setNotice(null);
+    update({ ...before, version: board.version, changedSincePublish: board.changedSincePublish });
   };
   const activeMember = board.members.find((m) => m.userId === active);
   const doPublish = async () => {
@@ -335,7 +467,6 @@ export function ShiverBoard() {
       sensors={sensors}
       onDragStart={(e) => {
         setActive(String(e.active.id));
-        setSelected(null);
       }}
       onDragCancel={() => setActive(null)}
       onDragEnd={(e) => {
@@ -410,7 +541,7 @@ export function ShiverBoard() {
             <Button
               variant="outline"
               onClick={() => {
-                setSelected(null);
+                setNotice(null);
                 void reload();
               }}
             >
@@ -427,14 +558,7 @@ export function ShiverBoard() {
           </div>
         )}
         <div className="board-layout">
-          <Tray
-            members={unassigned}
-            selected={selected}
-            select={select}
-            unassign={() => place(null)}
-            filter={filter}
-            setFilter={setFilter}
-          />
+          <Tray members={unassigned} open={open} filter={filter} setFilter={setFilter} />
           <section>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-baseline gap-2">
@@ -474,11 +598,11 @@ export function ShiverBoard() {
                   key={party.id}
                   party={party}
                   board={board}
-                  selected={selected}
-                  select={select}
-                  place={place}
+                  open={open}
+                  pick={(role) => setPicking({ party: party.id, role })}
                   remove={() => update(deleteShiver(board, party.id))}
                   rename={(name) => update(renameShiver(board, party.id, name))}
+                  lock={() => update(toggleLock(board, party.id))}
                   shake={shake === party.id}
                 />
               ))}
@@ -507,25 +631,7 @@ export function ShiverBoard() {
             ) : (
               <AlertTriangle size={15} className="text-warning" />
             )}
-            <span>
-              {selectedMember ? (
-                <>
-                  <strong className="text-primary">{selectedMember.name}</strong> selected
-                </>
-              ) : (
-                status
-              )}
-            </span>
-            {selectedMember && (
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Clear selection"
-                onClick={() => setSelected(null)}
-              >
-                <X />
-              </Button>
-            )}
+            <span>{status}</span>
             <span className="ml-2 hidden border-l border-border pl-4 sm:inline">
               {board.statics.length} shivers · {assigned.size} members assigned
             </span>
@@ -583,6 +689,15 @@ export function ShiverBoard() {
         <div className="toast-message" role="status">
           <div className="flex items-center gap-3">
             <span>{notice.text}</span>
+            {notice.undo && (
+              <Button
+                variant="ghost"
+                className="font-semibold text-primary"
+                onClick={() => undo(notice.undo as Board)}
+              >
+                Undo
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="icon"
@@ -604,6 +719,23 @@ export function ShiverBoard() {
             </a>
           )}
         </div>
+      )}
+      {chosenMember && (
+        <MemberSheet
+          board={board}
+          member={chosenMember}
+          close={() => setChosen(null)}
+          place={(target) => place(target, chosenMember.userId)}
+        />
+      )}
+      {picking && pickingParty && (
+        <PickSheet
+          board={board}
+          party={pickingParty}
+          role={picking.role}
+          close={() => setPicking(null)}
+          place={(id) => place(pickingParty.id, id)}
+        />
       )}
       <DragOverlay>
         {activeMember && (
