@@ -198,6 +198,18 @@ async def test_the_migration_adds_shark_facts_and_events_get_one(
         count = await services.facts.count()
         fact = await services.facts.pick()
 
-    assert count == 10
+    assert count == 110
     assert fact is not None
     assert len(fact.text) <= 200
+
+
+@pytest.mark.anyio
+async def test_every_shark_fact_fits_and_is_unique(
+    db_config: SQLAlchemyAsyncConfig,
+) -> None:
+    async with db_config.get_session() as session:
+        facts = await EventServices(session).facts.get_many()
+
+    texts = [fact.text for fact in facts]
+    assert len(texts) == len(set(texts)) == 110
+    assert all(len(text) <= 200 for text in texts)
