@@ -17,6 +17,8 @@ from tests.fixtures.gh import FakeGh, MakeFakeGh
 
 CHECK = "Lint, types and tests"
 SHA = "abc123"
+OWNER = "m1yag1"
+PASSED = {"name": CHECK, "status": "completed", "conclusion": "success"}
 
 
 def _pull(state: str = "open", labels: tuple[str, ...] = ("automerge",)) -> str:
@@ -25,18 +27,31 @@ def _pull(state: str = "open", labels: tuple[str, ...] = ("automerge",)) -> str:
             "state": state,
             "labels": [{"name": name} for name in labels],
             "head": {"sha": SHA},
+            "base": {"repo": {"owner": {"login": OWNER}}},
         }
     )
+
+
+def _review(state: str, user: str = OWNER, sha: str = SHA) -> dict[str, Any]:
+    return {"user": {"login": user}, "state": state, "commit_id": sha}
 
 
 def _runs(*runs: dict[str, Any]) -> str:
     return json.dumps({"check_runs": list(runs)})
 
 
-def _gh(fake_gh: MakeFakeGh, pull: str, runs: str = _runs()) -> FakeGh:
+def _gh(
+    fake_gh: MakeFakeGh,
+    pull: str,
+    runs: str = _runs(),
+    reviews: tuple[dict[str, Any], ...] = (),
+) -> FakeGh:
     return fake_gh(
         {
             f"GET {REPO}/pulls/7": {"stdout": pull},
+            f"GET {REPO}/pulls/7/reviews?per_page=100": {
+                "stdout": json.dumps(list(reviews))
+            },
             f"GET {REPO}/commits/{SHA}/check-runs": {"stdout": runs},
         }
     )
@@ -82,13 +97,50 @@ def test_leaves_closed_pull_requests(fake_gh: MakeFakeGh) -> None:
     assert messages == ["#7 is closed; nothing to do."]
 
 
-def test_leaves_pull_requests_without_the_label(fake_gh: MakeFakeGh) -> None:
-    gh = _gh(fake_gh, _pull(labels=("docs",)))
+WAITING = (
+    f"#7 needs {OWNER}'s approval of its latest commit, or the automerge label; "
+    "leaving it for review."
+)
+
+
+@pytest.mark.parametrize(
+    "reviews",
+    [
+        (),
+        (_review("APPROVED", user="m1yag1-agent[bot]"),),
+        (_review("APPROVED", sha="older"),),
+        (_review("APPROVED"), _review("CHANGES_REQUESTED")),
+        (_review("COMMENTED"),),
+    ],
+)
+def test_leaves_unapproved_pull_requests_without_the_label(
+    fake_gh: MakeFakeGh, reviews: tuple[dict[str, Any], ...]
+) -> None:
+    gh = _gh(fake_gh, _pull(labels=("docs",)), _runs(PASSED), reviews)
 
     merged, messages = _merge(gh)
 
     assert not merged
-    assert messages == ["#7 has no automerge label; leaving it for review."]
+    assert "PUT" not in _methods(gh)
+    assert messages == [WAITING]
+
+
+@pytest.mark.parametrize(
+    "reviews",
+    [
+        (_review("APPROVED"),),
+        (_review("CHANGES_REQUESTED"), _review("APPROVED"), _review("COMMENTED")),
+    ],
+)
+def test_merges_when_the_owner_approved_the_latest_commit(
+    fake_gh: MakeFakeGh, reviews: tuple[dict[str, Any], ...]
+) -> None:
+    gh = _gh(fake_gh, _pull(labels=()), _runs(PASSED), reviews)
+
+    merged, messages = _merge(gh)
+
+    assert merged
+    assert messages == ["Merged #7."]
 
 
 @pytest.mark.parametrize(

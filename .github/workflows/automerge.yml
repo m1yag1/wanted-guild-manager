@@ -1,12 +1,15 @@
 name: Auto-merge
 
-# Rebase-merges a pull request labelled "automerge" once CI has passed.
-# Runs when the label is added, whenever CI finishes for a pull request, and
-# after the Dependabot workflow labels one (labels added by a workflow's token
-# do not trigger the labeled event).
+# Rebase-merges a pull request once CI has passed and either the repository
+# owner approved its latest commit or it is labelled "automerge". Runs when the
+# owner approves, when the label is added, whenever CI finishes for a pull
+# request, and after the Dependabot workflow labels one (labels added by a
+# workflow's token do not trigger the labeled event).
 on:
   pull_request:
     types: [labeled]
+  pull_request_review:
+    types: [submitted]
   workflow_run:
     workflows: [CI, Dependabot]
     types: [completed]
@@ -21,6 +24,9 @@ jobs:
     name: Merge when ready
     if: >-
       (github.event_name == 'pull_request' && github.event.label.name == 'automerge') ||
+      (github.event_name == 'pull_request_review' &&
+       github.event.review.state == 'approved' &&
+       github.event.review.user.login == github.repository_owner) ||
       (github.event_name == 'workflow_run' &&
        github.event.workflow_run.event == 'pull_request' &&
        github.event.workflow_run.conclusion == 'success')
@@ -39,7 +45,7 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
-      - name: Merge if labelled and CI passed
+      - name: Merge if approved or labelled, and CI passed
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
