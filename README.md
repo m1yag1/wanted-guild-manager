@@ -46,6 +46,7 @@ The plan and its reasons are in [docs/decisions](docs/decisions).
 - [uv](https://docs.astral.sh/uv/) for Python packages
 - [invoke](https://www.pyinvoke.org/) for tasks
 - [git-cliff](https://git-cliff.org/) for the changelog
+- [Node.js](https://nodejs.org/) 24 for the static builder page in `web/`
 
 ## Setup
 
@@ -53,6 +54,7 @@ The plan and its reasons are in [docs/decisions](docs/decisions).
 uv sync
 uv run pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push
 cp .env.example .env   # then fill in the values
+npm --prefix web ci
 ```
 
 ## The backend
@@ -72,6 +74,20 @@ Routes so far:
 - `POST /discord/interactions` receives Discord interactions. It rejects any
   request without a valid Discord signature, answers Discord's PING, and
   answers `/wgm help` with a private list of commands.
+
+## Static builder page
+
+A React page in `web/` where admins sort sign-ups into statics (ADR 0015).
+It starts from a Lovable draft and uses sample data (`FakeApi`) until the API
+exists.
+
+```bash
+npm --prefix web run dev     # http://localhost:5173/builder/
+npm --prefix web run check   # prettier, eslint, tests with coverage, build
+```
+
+Components get the API through `ApiProvider`, so tests pass `FakeApi`, an
+in-memory version, instead of mocks.
 
 ## Database
 
@@ -122,6 +138,7 @@ src/wgm/
   lib/             shared code, such as settings
 tasks/             invoke tasks
 deploy/            droplet settings and Ansible playbooks
+web/               static builder page (React, Vite, Vitest)
 tests/unit/        mirrors src/wgm
 tests/fixtures/    shared pytest fixtures (plugins), with payloads in fixtures/data/
 ```

@@ -5,3 +5,5 @@ exclude_paths:
   - .venv/
   - .github/
   - tests/
+  - web/
+  - node_modules/
