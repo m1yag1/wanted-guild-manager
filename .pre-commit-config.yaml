@@ -52,6 +52,13 @@ repos:
         language: system
         files: ^web/
         pass_filenames: false
+      - id: web-e2e
+        name: web page in a browser (Playwright)
+        entry: npm --prefix web run e2e
+        language: system
+        files: ^web/
+        pass_filenames: false
+        stages: [pre-push]
       - id: pytest
         name: pytest (100% coverage)
         entry: uv run pytest -q

@@ -45,3 +45,10 @@ jobs:
       # Same as the local pre-push hook: tests with the 100% coverage gate.
       - name: Tests
         run: uv run pytest
+
+      # The builder page in a real browser, on a phone and a desktop.
+      - name: Browser tests
+        working-directory: web
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
