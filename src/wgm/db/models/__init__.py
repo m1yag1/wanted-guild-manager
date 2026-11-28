@@ -14,13 +14,23 @@ from wgm.db.models.guild import (
     DEFAULT_CLOSE_MINUTES,
     GuildSettings,
 )
+from wgm.db.models.static import (
+    STATIC_SIZE,
+    Static,
+    StaticBoard,
+    StaticMember,
+)
 
 __all__ = [
     "DEFAULT_CLOSE_MINUTES",
     "Event",
     "EventType",
     "MemberClass",
+    "STATIC_SIZE",
     "SharkFact",
+    "Static",
+    "StaticBoard",
+    "StaticMember",
     "GuildSettings",
     "Signup",
     "SignupAction",
