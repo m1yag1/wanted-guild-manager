@@ -143,8 +143,8 @@ test.describe("rules that refuse a move", () => {
 test.describe("dragging with a mouse", () => {
   test.skip(({ isMobile }) => isMobile, "phones drag with a finger");
 
-  test("a member dropped on a shiver joins it", async ({ admin }) => {
-    await admin.attemptsTo(drag("Brutus").onto(theShiver("Tiger")));
+  test("a member dragged from the tray onto a shiver joins it", async ({ admin }) => {
+    await admin.attemptsTo(drag("Brutus", theTray).onto(theShiver("Tiger")));
 
     await expect(admin.sees(theMember("Brutus", theShiver("Tiger")))).toBeVisible();
   });
@@ -177,6 +177,15 @@ test.describe("dragging with a finger", () => {
 
     await expect(admin.sees(theMember("Vex", theShiver("Tiger")))).toBeVisible();
     await expect(admin.sees(theMenu)).toBeHidden(); // a drag, not a tap
+  });
+
+  test("press, hold and slide moves a member out of the tray", async ({ admin }) => {
+    await admin.attemptsTo(fingerDrag("Elowen", theTray).onto(theShiver("Hammerhead")));
+
+    await expect(admin.sees(theMessage)).toContainText("This shiver is full (6/6)");
+    await admin.attemptsTo(fingerDrag("Elowen", theTray).onto(theShiver("Mako")));
+
+    await expect(admin.sees(theMember("Elowen", theShiver("Mako")))).toBeVisible();
   });
 
   test("a quick tap opens the menu instead of dragging", async ({ admin }) => {

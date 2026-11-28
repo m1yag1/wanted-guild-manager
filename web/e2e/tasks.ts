@@ -129,36 +129,50 @@ export const drag = (name: string, from?: Place) => ({
     },
 });
 
-/** Press and hold with a finger, then slide, as on a phone. Both ends must fit
- * on screen together, as a finger can't drag past the edge here. */
+/** Press and hold with a finger, then slide, as on a phone. A target off
+ * screen is reached the way a person does it: hold near the bottom edge while
+ * the page scrolls, then slide onto it. */
 export const fingerDrag = (name: string, from: Place) => ({
   onto:
     (target: Place): Task =>
     async (actor) => {
       const page = actor.page;
+      const height = page.viewportSize()!.height;
       const cdp = await page.context().newCDPSession(page);
       const touch = (type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) =>
         cdp.send("Input.dispatchTouchEvent", {
           type,
           touchPoints: type === "touchEnd" ? [] : [{ x, y }],
         });
+      const slide = async (a: Point, b: Point) => {
+        for (let i = 1; i <= 10; i++)
+          await touch("touchMove", a.x + ((b.x - a.x) * i) / 10, a.y + ((b.y - a.y) * i) / 10);
+        return b;
+      };
       const source = actor.sees(theMember(name, from));
-      await source.evaluate((el) => el.scrollIntoView({ block: "start" }));
-      await page.evaluate(() => window.scrollBy(0, -120)); // clear of the header
-      const start = await centre(source);
-      const end = await centre(dropTarget(actor, target));
-      expect(end.y).toBeLessThan(page.viewportSize()!.height - 90); // above the bottom bar
-      await touch("touchStart", start.x, start.y);
+      await source.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      let at = await centre(source);
+      await touch("touchStart", at.x, at.y);
       await page.waitForTimeout(450); // the hold that starts a drag on touch
-      for (let i = 1; i <= 10; i++)
-        await touch(
-          "touchMove",
-          start.x + ((end.x - start.x) * i) / 10,
-          start.y + ((end.y - start.y) * i) / 10,
-        );
+      const dropZone = dropTarget(actor, target);
+      const reachable = async () => {
+        const end = await centre(dropZone);
+        return end.y > 80 && end.y < height - 120 ? end : null;
+      };
+      let end = await reachable();
+      if (!end) at = await slide(at, { x: at.x, y: height - 40 }); // near the edge
+      for (let waited = 0; !end && waited < 8000; waited += 100) {
+        await touch("touchMove", at.x, at.y); // keep holding while the page scrolls
+        await page.waitForTimeout(100);
+        end = await reachable();
+      }
+      if (!end) throw new Error("The page never scrolled the target into reach");
+      await slide(at, end);
       await touch("touchEnd", end.x, end.y);
     },
 });
+
+type Point = { x: number; y: number };
 
 /** A spot to drop on: a shiver's name, or the tray's heading. */
 function dropTarget(actor: Actor, place: Place): Locator {
