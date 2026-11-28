@@ -12,6 +12,7 @@ from attrs import frozen
 from invoke.context import Context
 from invoke.tasks import task
 
+from tasks.bot import bot  # noqa: F401  (exposed as inv github.bot)
 from tasks.shell import CommandError, Shell
 
 SETTINGS_DIR = Path(__file__).parents[1] / ".github" / "settings"

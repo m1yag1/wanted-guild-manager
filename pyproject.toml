@@ -51,7 +51,9 @@ default_status = "proposed"
 # SQLAlchemy's async layer switches greenlets; trace them all.
 concurrency = ["greenlet", "thread"]
 # Alembic loads migrations itself; tests check them by running them.
-omit = ["src/wgm/db/migrations/*"]
+# The bot task talks to the Keychain and GitHub; its tests cover the parts
+# that don't, and the owner chose not to count it toward 100%.
+omit = ["src/wgm/db/migrations/*", "tasks/bot.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
