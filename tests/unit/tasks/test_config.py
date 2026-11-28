@@ -13,6 +13,8 @@ def test_loads_the_project_settings() -> None:
     assert config.ssh_key_name == "wgm-do"
     assert not str(config.ssh_key_path).startswith("~")
     assert set(config.environments) == {"staging"}
+    assert [key.name for key in config.extra_keys] == ["ci-staging.pub"]
+    assert all(key.read_text().startswith("ssh-ed25519 ") for key in config.extra_keys)
 
 
 def test_staging_hostname_has_a_prefix() -> None:

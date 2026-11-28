@@ -18,6 +18,7 @@ permissions:
   contents: write
   pull-requests: write
   checks: read
+  actions: write # to start the staging deploy after a merge
 
 jobs:
   merge:
@@ -51,3 +52,15 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number }}
         run: uv run inv github.merge-if-ready --pr "$PR"
+
+      # Merges made with the workflow token don't start other workflows, so
+      # start the staging deploy here. It deploys main as merged.
+      - name: Deploy staging if merged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number }}
+        run: |
+          if [ "$(gh pr view "$PR" --json state --jq .state)" = MERGED ]; then
+            gh workflow run deploy-staging.yml --ref main
+          fi

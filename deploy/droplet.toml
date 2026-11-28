@@ -10,6 +10,9 @@ image = "ubuntu-24-04-x64"
 ssh_key_name = "wgm-do"          # the key's name in DigitalOcean
 ssh_key_path = "~/.ssh/wgm_do"   # the matching private key on this machine
 known_hosts = "~/.ssh/wgm_known_hosts"
+# Public keys of other machines that deploy, such as GitHub Actions. Their
+# private keys live only in GitHub's environment secrets.
+extra_keys = ["deploy/keys/ci-staging.pub"]
 user = "deploy"                  # login user after provisioning (root login is turned off)
 uv_version = "0.13.10"
 python_version = "3.13"

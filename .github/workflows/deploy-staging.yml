@@ -1,0 +1,77 @@
+name: Deploy staging
+
+# Deploys to staging with the same invoke tasks used by hand:
+# - after CI passes for a push to main (merges made in GitHub's UI or with gh),
+# - when the Auto-merge workflow merges a pull request (merges made with the
+#   workflow token don't start other workflows, so it starts this one),
+# - or by hand from the Actions tab, for any branch.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time. A newer one waits; an older waiting one is replaced.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to staging
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://staging.${{ steps.host.outputs.dashed }}.sslip.io
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The commit CI just passed, or the branch picked by hand.
+          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+          fetch-depth: 0 # the version is `git describe`
+
+      - uses: astral-sh/setup-uv@v10.4.0 # no moving major tag upstream
+        with:
+          python-version: "3.13"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      # The droplet settings expect the deploy key at ~/.ssh/wgm_do and the
+      # pinned host key at ~/.ssh/wgm_known_hosts. Here the key is the
+      # CI-only one (deploy/keys/ci-staging.pub on the droplet).
+      - name: Set up SSH, the inventory and the secrets file
+        id: host
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+          ENV_FILE: ${{ secrets.STAGING_ENV }}
+          IP: ${{ secrets.STAGING_IP }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/wgm_do
+          chmod 600 ~/.ssh/wgm_do
+          ssh-keygen -y -f ~/.ssh/wgm_do > ~/.ssh/wgm_do.pub
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/wgm_known_hosts
+          printf '%s\n' "$ENV_FILE" > .env.staging
+          printf '{"all": {"hosts": {"wgm": {"ansible_host": "%s"}}}}\n' "$IP" \
+            > deploy/ansible/inventories/wgm.json
+          echo "dashed=${IP//./-}" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy (backup, migrations, restart, Discord endpoint)
+        run: uv run inv deploy
+
+      - name: Register the slash commands
+        run: uv run inv discord.register-commands
+
+      - name: Check it's up
+        run: uv run inv status
