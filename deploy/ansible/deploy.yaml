@@ -103,6 +103,9 @@
       register: releases
 
     - name: Keep only the newest releases
+      # As root, so files a manual sudo run left in an old release (such as
+      # root-owned .pyc caches) can't stop the cleanup.
+      become: true
       ansible.builtin.file:
         path: "{{ item.path }}"
         state: absent
