@@ -15,7 +15,7 @@ from dotenv import dotenv_values
 DEFAULT_DATABASE_URL = "sqlite+aiosqlite:///wgm.db"
 DEFAULT_TIMEZONE = "America/New_York"
 DEFAULT_DISCORD_API_URL = "https://discord.com/api/v10"
-DEFAULT_PLUGINS = ("event", "static")
+DEFAULT_PLUGINS = ("event", "static", "feedback")
 TRUE = ("1", "true", "yes", "on")
 DEFAULT_WEB_DIR = Path(__file__).parents[1] / "web"
 """Where `npm --prefix web run build` puts the static builder page."""
