@@ -96,7 +96,11 @@ class SmokeController(Controller):
         guild_id, app_id = settings.discord.guild_id, settings.discord.application_id
         member = await state.discord.member(guild_id, app_id)
         guilds = EventServices(db_session).guilds
-        channel_id = (await guilds.for_guild(guild_id)).event_channel_id or ""
+        channel_id = (await guilds.for_guild(guild_id)).event_channel_id
+        if channel_id is None:
+            raise ClientException(
+                "Set the test server's event channel first: /wgm event channel."
+            )
 
         def ctx(interaction: Interaction) -> CommandContext:
             return CommandContext(

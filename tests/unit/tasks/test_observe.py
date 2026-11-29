@@ -138,8 +138,11 @@ def test_smoke_runs_playwright_against_the_live_site(
     config_file: Path,
     written_inventory: Path,
     install: bool,
+    tmp_path: Path,
 ) -> None:
-    npm = fake_command("npm", env_keys=("WGM_SITE",))
+    npm = fake_command("npm", env_keys=("WGM_SITE", "WGM_SMOKE_SECRET"))
+    secrets = tmp_path / ".env.staging"
+    secrets.write_text("WGM_DISCORD_PUBLIC_KEY=abc\nWGM_SMOKE_SECRET=shh\n")
 
     smoke_task(
         Context(),
@@ -148,12 +151,14 @@ def test_smoke_runs_playwright_against_the_live_site(
         install=install,
         config_file=str(config_file),
         inventory=str(written_inventory),
+        secrets=str(secrets),
     )
 
     calls = npm.calls()
     web = str(ROOT / "web")
     assert calls[-1]["args"] == ["--prefix", web, "run", "smoke"]
     assert calls[-1]["env"]["WGM_SITE"] == "https://staging.203-0-113-7.sslip.io"
+    assert calls[-1]["env"]["WGM_SMOKE_SECRET"] == "shh"
     assert len(calls) == (2 if install else 1)
     if install:
         assert calls[0]["args"][-3:] == ["install", "--with-deps", "chromium"]
