@@ -12,6 +12,8 @@ from litestar.testing import AsyncTestClient
 from tests.fixtures.discord import ADMIN_ROLE_ID, GUILD_ID
 from tests.fixtures.discord_api import FakeDiscordApi
 from wgm.db.models import Event, EventType, Signup, SignupStatus
+from wgm.domain.events.roster import post_text
+from wgm.domain.events.services import EventServices
 from wgm.domain.statics.services import StaticServices
 
 ADMIN_ID = "4242"
@@ -267,3 +269,113 @@ async def test_sessions_expire_after_12_hours(db_config: SQLAlchemyAsyncConfig) 
             await services.sessions.find(token, now + timedelta(hours=11)) is not None
         )
         assert await services.sessions.find(token, now + timedelta(hours=12)) is None
+
+
+async def _static_channel(db_config: SQLAlchemyAsyncConfig, channel_id: str) -> None:
+    async with db_config.get_session() as session:
+        await EventServices(session).guilds.set_static_channel(GUILD_ID, channel_id)
+        await session.commit()
+
+
+def _posts(api: FakeDiscordApi, method: str) -> list[Any]:
+    return [r for r in api.requests if r.method == method and "/messages" in r.path]
+
+
+@pytest.mark.anyio
+async def test_publish_posts_then_updates_the_same_message(
+    client: AsyncTestClient[Litestar],
+    db_config: SQLAlchemyAsyncConfig,
+    discord: FakeDiscordApi,
+) -> None:
+    event = await _event(db_config)
+    await _static_channel(db_config, "888")
+    await _sign_in(client, await _link(db_config, event))
+    plan = {
+        "statics": [{"id": "a", "name": "Mako", "memberIds": ["1", "2"]}],
+        "version": 0,
+    }
+    await client.put("/api/board", json=plan, headers=WRITE)
+
+    first = await client.post("/api/board/publish", headers=WRITE)
+    board = first.json()["board"]
+    plan["version"] = board["version"]
+    changed = (await client.put("/api/board", json=plan, headers=WRITE)).json()
+    second = await client.post("/api/board/publish", headers=WRITE)
+
+    assert first.status_code == 201
+    link = f"https://discord.com/channels/{GUILD_ID}/888/5550001"
+    assert first.json()["messageUrl"] == link
+    assert board["publishedAt"] is not None
+    assert board["changedSincePublish"] is False
+    assert board["version"] == 2  # publishing bumps it, so other pages notice
+    assert changed["changedSincePublish"] is True
+    post = _posts(discord, "POST")[-1]
+    assert post.path == "/channels/888/messages"
+    assert post.body["allowed_mentions"] == {"parse": []}
+    text = post_text(post.body["components"])
+    assert "## 🦈 Shivers · Siege night" in text
+    assert "### Mako (2/6)" in text
+    assert "🛡️ **Crusader** · Aegis" in text
+    assert "🗡️ **DPS** · Ghost (tentative)" in text
+    assert "-# Missing: Healer, 3 DPS" in text
+    assert f"-# Posted by <@{ADMIN_ID}>" in text
+    assert second.json()["messageUrl"] == link
+    assert len(_posts(discord, "POST")) == 1
+    assert _posts(discord, "PATCH")[-1].path == "/channels/888/messages/5550001"
+
+
+@pytest.mark.anyio
+async def test_publish_posts_again_if_the_old_post_is_gone_or_moved(
+    client: AsyncTestClient[Litestar],
+    db_config: SQLAlchemyAsyncConfig,
+    discord: FakeDiscordApi,
+) -> None:
+    event = await _event(db_config)
+    await _static_channel(db_config, "888")
+    await _sign_in(client, await _link(db_config, event))
+    await client.post("/api/board/publish", headers=WRITE)
+    discord.responses["PATCH /channels/888/messages/5550001"] = (
+        404,
+        {"message": "gone"},
+    )
+
+    reposted = await client.post("/api/board/publish", headers=WRITE)
+    await _static_channel(db_config, "999")
+    moved = await client.post("/api/board/publish", headers=WRITE)
+
+    assert reposted.status_code == 201
+    assert [r.path for r in _posts(discord, "POST")] == [
+        "/channels/888/messages",
+        "/channels/888/messages",
+        "/channels/999/messages",
+    ]
+    assert moved.json()["messageUrl"].endswith("/999/5550001")
+    assert "No statics yet." in post_text(
+        _posts(discord, "POST")[-1].body["components"]
+    )
+
+
+@pytest.mark.anyio
+async def test_publish_explains_what_is_missing(
+    client: AsyncTestClient[Litestar],
+    db_config: SQLAlchemyAsyncConfig,
+    discord: FakeDiscordApi,
+) -> None:
+    event = await _event(db_config)
+    await _sign_in(client, await _link(db_config, event))
+
+    no_channel = await client.post("/api/board/publish", headers=WRITE)
+    await _static_channel(db_config, "888")
+    discord.responses["POST /channels/888/messages"] = (
+        403,
+        {"message": "Missing Access"},
+    )
+    no_access = await client.post("/api/board/publish", headers=WRITE)
+    no_header = await client.post("/api/board/publish")
+
+    assert no_channel.status_code == 400
+    assert "/wgm static channel" in no_channel.json()["detail"]
+    assert no_access.status_code == 400
+    assert "couldn't post in the static channel" in no_access.json()["detail"]
+    assert no_header.status_code == 403
+    assert (await client.get("/api/board")).json()["publishedAt"] is None

@@ -63,3 +63,10 @@ class BoardIn(Camel):
 
     statics: list[StaticIn]
     version: int
+
+
+class PublishOut(Camel):
+    """Where the published statics are."""
+
+    message_url: str
+    board: BoardOut
