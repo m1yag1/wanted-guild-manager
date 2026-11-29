@@ -1,4 +1,6 @@
+import { theMember, theShiver, theText } from "./questions";
 import { expect, test } from "./screenplay";
+import { addShiver, move } from "./tasks";
 import type { Question } from "./screenplay";
 import type { APIResponse } from "@playwright/test";
 
@@ -103,5 +105,24 @@ test.describe("signed in with a smoke link", () => {
       headers: { "X-WGM": "1" },
     });
     expect(again.status()).toBe(409); // a stale copy can't overwrite
+  });
+
+  test("an admin's link opens the real board in the browser, and changes are kept", async ({
+    admin,
+  }) => {
+    const made = await admin.sees(
+      theResponseTo("POST", "/api/dev/builder-link", {}, { Authorization: `Bearer ${secret}` }),
+    );
+    expect(made.status(), await made.text()).toBe(201);
+    const { url } = await made.json();
+
+    await admin.page.goto(url);
+    await expect(admin.page.getByRole("heading", { name: "Busy roster" })).toBeVisible();
+    expect(admin.page.url()).not.toContain("#t="); // the token leaves the address bar
+    await admin.attemptsTo(addShiver, move("Kael").to("Hammerhead"));
+    await expect(admin.sees(theText("Saved"))).toBeVisible({ timeout: 10_000 });
+
+    await admin.page.goto(`${site}/builder/`); // same session, fresh page
+    await expect(admin.sees(theMember("Kael", theShiver("Hammerhead")))).toBeVisible();
   });
 });

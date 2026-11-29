@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApi } from "@/api/context";
-import { ConflictError } from "@/api/api";
+import { ApiError, ConflictError } from "@/api/api";
 import type { Board } from "@/api/types";
-export function useBoard(eventId: string) {
+/** How often the page checks whether another admin changed the board. */
+export const CHECK_EVERY_MS = 15_000;
+const LOAD_FAILED = "Unable to load the board. Please try again.";
+
+export function useBoard(eventId: string, checkEveryMs = CHECK_EVERY_MS) {
   const api = useApi();
   const [board, setBoard] = useState<Board | null>(null);
   const ref = useRef<Board | null>(null);
   const [status, setStatus] = useState("Saved");
   const [conflict, setConflict] = useState(false);
   const [error, setError] = useState("");
+  const [updatedElsewhere, setUpdatedElsewhere] = useState(false);
   const dirty = useRef(false);
   const revision = useRef(0);
   const pending = useRef<Promise<boolean> | null>(null);
@@ -24,8 +29,8 @@ export function useBoard(eventId: string) {
       setConflict(false);
       setError("");
       setStatus("Saved");
-    } catch {
-      setError("Unable to load the board. Please try again.");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : LOAD_FAILED);
     }
   }, [api, eventId]);
   useEffect(() => {
@@ -83,6 +88,29 @@ export function useBoard(eventId: string) {
     }, 1000);
     return () => clearTimeout(timer);
   }, [board, conflict, save]);
+  // Every few seconds, look for another admin's changes. With nothing unsaved
+  // here, show theirs; with unsaved changes, say so before a save is refused.
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      if (!ref.current || pending.current || blocked.current) return;
+      try {
+        const latest = await api.getBoard(eventId);
+        if (!ref.current || latest.version === ref.current.version) return;
+        if (dirty.current) {
+          blocked.current = true;
+          setConflict(true);
+          setStatus("Not saved");
+          return;
+        }
+        ref.current = latest;
+        setBoard(latest);
+        setUpdatedElsewhere(true);
+      } catch {
+        // Offline for a moment: the next check or save will tell.
+      }
+    }, checkEveryMs);
+    return () => clearInterval(timer);
+  }, [api, eventId, checkEveryMs]);
   const publish = async () => {
     if (!(await save())) return null;
     if (dirty.current && !(await save())) return null;
@@ -90,10 +118,22 @@ export function useBoard(eventId: string) {
       const result = await api.publish(eventId);
       await reload();
       return result;
-    } catch {
-      setError("Could not publish. Please try again.");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not publish. Please try again.");
       return null;
     }
   };
-  return { board, update, status, conflict, error, reload, publish, save };
+  const seenUpdate = useCallback(() => setUpdatedElsewhere(false), []);
+  return {
+    board,
+    update,
+    status,
+    conflict,
+    error,
+    reload,
+    publish,
+    save,
+    updatedElsewhere,
+    seenUpdate,
+  };
 }

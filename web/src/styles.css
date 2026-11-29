@@ -197,6 +197,9 @@ button {
 .role-dps {
   --role-color: var(--dps);
 }
+.role-none {
+  --role-color: var(--muted-foreground);
+}
 .role-icon {
   color: var(--role-color);
   flex-shrink: 0;

@@ -50,7 +50,7 @@ import {
 } from "@/board/logic";
 import { useBoard } from "@/board/use-board";
 import sharkLogo from "@/assets/shark.png";
-import { MemberChip, MemberContent, roleIcons } from "./member-chip";
+import { MemberChip, MemberContent, roleClass, roleIcon, roleIcons } from "./member-chip";
 
 function Shark() {
   return <img className="shark" src={sharkLogo} alt="" width={44} height={44} />;
@@ -132,9 +132,9 @@ function Party({
       {party.locked ? (
         <ul className="locked-list" aria-label={`${party.name} members`}>
           {members.map((member) => {
-            const Icon = roleIcons[member.role];
+            const Icon = roleIcon(member.role);
             return (
-              <li key={member.userId} className={`role-${member.role.toLowerCase()}`}>
+              <li key={member.userId} className={roleClass(member.role)}>
                 <Icon size={12} className="role-icon" />
                 <span className="member-name">{member.name}</span>
                 <strong className="member-class">{member.className ?? "No class"}</strong>
@@ -299,7 +299,7 @@ function MemberSheet({
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent className="publish-sheet">
         <div
-          className={`member-chip role-${member.role.toLowerCase()} pointer-events-none mr-10 flex w-auto items-center`}
+          className={`member-chip ${roleClass(member.role)} pointer-events-none mr-10 flex w-auto items-center`}
         >
           <MemberContent member={member} />
         </div>
@@ -380,8 +380,19 @@ function PickSheet({
     </Dialog>
   );
 }
-export function ShiverBoard() {
-  const { board, update, status, conflict, error, reload, publish, save } = useBoard("siege-01");
+export function ShiverBoard({ checkEveryMs }: { checkEveryMs?: number } = {}) {
+  const {
+    board,
+    update,
+    status,
+    conflict,
+    error,
+    reload,
+    publish,
+    save,
+    updatedElsewhere,
+    seenUpdate,
+  } = useBoard("current", checkEveryMs);
   const [chosen, setChosen] = useState<string | null>(null);
   const [picking, setPicking] = useState<{ party: string; role: Role } | null>(null);
   const [filter, setFilter] = useState<Role | "All">("All");
@@ -405,6 +416,11 @@ export function ShiverBoard() {
         timeZoneName: "short",
       })
     : "";
+  useEffect(() => {
+    if (!updatedElsewhere) return;
+    setNotice({ text: "Updated by another admin" });
+    seenUpdate();
+  }, [updatedElsewhere, seenUpdate]);
   useEffect(() => {
     if (!notice || notice.url) return;
     const t = setTimeout(() => setNotice(null), notice.undo ? 6000 : 4000);
@@ -531,6 +547,12 @@ export function ShiverBoard() {
               {board.members.filter((m) => !m.withdrawn).length} signed up
             </span>
           </div>
+          {board.event.signupsOpen && (
+            <p className="mt-3 flex items-center gap-2 text-xs text-warning">
+              <Clock3 size={13} />
+              Sign-ups are still open, so the list may change.
+            </p>
+          )}
         </section>
         {conflict && (
           <div
@@ -740,7 +762,7 @@ export function ShiverBoard() {
       <DragOverlay>
         {activeMember && (
           <div
-            className={`member-chip role-${activeMember.role.toLowerCase()} flex max-w-[320px] shadow-lg`}
+            className={`member-chip ${roleClass(activeMember.role)} flex max-w-[320px] shadow-lg`}
           >
             <MemberContent member={activeMember} />
           </div>

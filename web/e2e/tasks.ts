@@ -2,8 +2,9 @@ import { expect, type Locator } from "@playwright/test";
 import { theButton, theChoice, theMember, theMenu, theShiver, type Place } from "./questions";
 import type { Actor, Task } from "./screenplay";
 
+/** The page on sample data: /demo on a live server, ?demo locally. */
 export const openTheBuilder: Task = async (actor) => {
-  await actor.page.goto("./");
+  await actor.page.goto("./?demo");
   await expect(actor.page.getByRole("heading", { name: "Castle Siege" })).toBeVisible();
 };
 

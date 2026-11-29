@@ -18,7 +18,12 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}"],
     coverage: {
       provider: "v8",
-      include: ["src/board/logic.ts", "src/api/fakeApi.ts"],
+      include: [
+        "src/board/logic.ts",
+        "src/api/fakeApi.ts",
+        "src/api/httpApi.ts",
+        "src/api/start.ts",
+      ],
       thresholds: { lines: 100, statements: 100, functions: 100, branches: 100 },
     },
   },
