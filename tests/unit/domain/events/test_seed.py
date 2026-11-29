@@ -116,7 +116,10 @@ async def test_config_and_help_show_dev_mode_commands(
     shown = await interact(wgm_command("config show", **ADMIN))
     helped = await interact(wgm_command("help", **ADMIN))
 
-    assert "Plugins: event, static\n`/wgm event settings`" in shown["data"]["content"]
+    assert (
+        "Plugins: event, static, feedback\n`/wgm event settings`"
+        in shown["data"]["content"]
+    )
     assert "`/wgm event seed`: Post a test event" in helped["data"]["content"]
 
 
