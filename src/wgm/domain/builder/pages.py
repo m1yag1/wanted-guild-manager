@@ -7,6 +7,8 @@ from litestar.router import Router
 from litestar.static_files import create_static_files_router
 
 PATH = "/builder"
+DEMO = "/demo"
+"""The same page on sample data, with no sign-in, to try and share."""
 
 RECHECK = CacheControlHeader(no_cache=True)
 """For the page itself: browsers ask again each time, so a deploy shows at once."""
@@ -36,5 +38,12 @@ def builder_pages(web_dir: Path) -> list[Router]:
             html_mode=True,
             cache_control=RECHECK,
             name="builder",
+        ),
+        create_static_files_router(
+            path=DEMO,
+            directories=[web_dir],
+            html_mode=True,
+            cache_control=RECHECK,
+            name="builder-demo",
         ),
     ]

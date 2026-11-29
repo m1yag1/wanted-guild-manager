@@ -31,7 +31,6 @@ from wgm.domain.builder.schemas import (
     SessionIn,
     StaticOut,
 )
-from wgm.domain.discord.permissions import is_admin
 from wgm.domain.events.services import EventServices
 from wgm.domain.statics.services import (
     SESSION_LIFETIME,
@@ -83,7 +82,7 @@ async def provide_session(
         raise NotAuthorizedException(
             "Open the builder from Discord with /wgm static build."
         )
-    if not await is_admin(state.discord, found.guild_id, found.user_id):
+    if not await state.admins.allows(found.guild_id, found.user_id):
         raise PermissionDeniedException("You need the wgm-admin role to build statics.")
     return found
 
