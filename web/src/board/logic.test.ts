@@ -11,6 +11,7 @@ import {
   shiverOf,
   toggleLock,
   newShiver,
+  numbered,
   renameShiver,
   warnings,
 } from "./logic";
@@ -151,5 +152,11 @@ describe("Board rules", () => {
         .slice(0, 2)
         .map((m) => m.name),
     ).toEqual(["Elowen", "Solstice"]);
+  });
+  it("numbers statics by their place, as the team calls them", async () => {
+    const b = await seed();
+    expect(b.statics.map((s) => numbered(b, s))).toEqual(["1. Hammerhead", "2. Mako", "3. Tiger"]);
+    const after = deleteShiver(b, "s1");
+    expect(after.statics.map((s) => numbered(after, s))).toEqual(["1. Mako", "2. Tiger"]);
   });
 });

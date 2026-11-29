@@ -124,3 +124,8 @@ export function candidates(board: Board, role: Role): Member[] {
         a.name.localeCompare(b.name),
     );
 }
+
+/** The team calls statics by number, so names show it first: "2. Mako". */
+export function numbered(board: Board, party: Static): string {
+  return `${board.statics.findIndex((s) => s.id === party.id) + 1}. ${party.name}`;
+}

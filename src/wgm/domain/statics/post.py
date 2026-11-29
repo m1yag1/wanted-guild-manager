@@ -53,7 +53,7 @@ def statics_components(view: "BoardView", by: str) -> list[dict[str, Any]]:
     inside: list[dict[str, Any]] = [
         {"type": TEXT, "content": f"## 🦈 Shivers · {event.title}\n<t:{seconds}:F>"},
     ]
-    for static in view.statics:
+    for number, static in enumerate(view.statics, start=1):
         lines = [_member_line(members[i]) for i in static.member_ids if i in members]
         inside += [
             {"type": SEPARATOR, "divider": True, "spacing": 1},
@@ -61,7 +61,9 @@ def statics_components(view: "BoardView", by: str) -> list[dict[str, Any]]:
                 "type": TEXT,
                 "content": "\n".join(
                     [
-                        f"### {static.name} ({len(static.member_ids)}/{STATIC_SIZE})",
+                        # The team calls statics by number: "### 1. Hammerhead".
+                        f"### {number}. {static.name} "
+                        f"({len(static.member_ids)}/{STATIC_SIZE})",
                         *(lines or ["Nobody yet"]),
                         f"-# {_missing(static, members)}",
                     ]

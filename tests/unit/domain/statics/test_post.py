@@ -40,9 +40,9 @@ def test_full_and_open_statics() -> None:
 
     text = _text(full, extra, members=roster)
 
-    assert "### Mako (6/6)" in text
+    assert "### 1. Mako (6/6)" in text
     assert "-# Full" in text
-    assert "### Tiger (5/6)" in text
+    assert "### 2. Tiger (5/6)" in text
     assert "-# Missing: DPS" in text
 
 
@@ -62,7 +62,7 @@ def test_extra_roles_leave_open_slots_and_withdrawn_members_are_marked() -> None
 
     assert "-# Missing: DPS" in text  # two tanks took a DPS slot
     assert "▫️ **No class** · P9 (withdrew)" in text
-    assert "### Thresher (0/6)\nNobody yet" in text
+    assert "### 3. Thresher (0/6)\nNobody yet" in text
 
 
 def test_a_full_static_with_two_healers_still_shows_the_missing_dps() -> None:

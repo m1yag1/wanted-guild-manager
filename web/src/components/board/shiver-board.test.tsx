@@ -67,10 +67,18 @@ describe("Shiver board interactions", () => {
       within(shiver("Tiger")).getByRole("button", { name: "Pick a Healer for Tiger" }),
     );
     const sheet = await screen.findByRole("dialog");
-    expect(sheet).toHaveTextContent("Pick a Healer for Tiger");
+    expect(sheet).toHaveTextContent("Pick a Healer for 3. Tiger");
     expect(sheet).toHaveTextContent("2 unassigned Healer");
     fireEvent.click(within(sheet).getByRole("button", { name: /^Elowen,/ }));
     expect(within(shiver("Tiger")).getByRole("button", { name: /^Elowen,/ })).toBeInTheDocument();
+  });
+  it("shows each shiver's number before its name", async () => {
+    await start();
+    expect(shiver("Mako")).toHaveTextContent(/^2\./);
+    fireEvent.click(member("Brutus"));
+    expect(await screen.findByRole("button", { name: "Move to Tiger" })).toHaveTextContent(
+      "3. Tiger",
+    );
   });
   it("locks a shiver so its members stay put, and unlocks it", async () => {
     await start();

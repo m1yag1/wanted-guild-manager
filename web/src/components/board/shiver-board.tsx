@@ -40,6 +40,7 @@ import {
   emptyRoles,
   moveMember,
   newShiver,
+  numbered,
   renameShiver,
   roles,
   shiverOf,
@@ -90,9 +91,12 @@ function Party({
       <div className="flex items-center gap-2">
         <Anchor size={17} className="shrink-0 text-primary" />
         {party.locked ? (
-          <h3 className="name-input">{party.name}</h3>
+          <h3 className="name-input">{numbered(board, party)}</h3>
         ) : (
           <>
+            <span className="static-number" aria-hidden="true">
+              {board.statics.indexOf(party) + 1}.
+            </span>
             <input
               aria-label={`Rename ${party.name}`}
               className="name-input"
@@ -314,7 +318,7 @@ function MemberSheet({
               onClick={() => place(party.id)}
             >
               <Anchor size={15} />
-              <span className="font-semibold">{party.name}</span>
+              <span className="font-semibold">{numbered(board, party)}</span>
               <span className="ml-auto text-xs">
                 {STATUS_LABEL[status]}
                 {status === "needs" ? ` ${member.role}` : ""} · {party.memberIds.length}/6
@@ -358,7 +362,7 @@ function PickSheet({
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent className="publish-sheet">
         <DialogTitle>
-          Pick a {role} for {party.name}
+          Pick a {role} for {numbered(board, party)}
         </DialogTitle>
         <DialogDescription>
           {matching.length
