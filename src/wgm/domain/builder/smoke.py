@@ -127,8 +127,12 @@ class SmokeController(Controller):
         events = await EventServices(db_session).events.upcoming(
             guild_id, datetime.now(UTC)
         )
-        event = max(
-            (e for e in events if e.title == title and e.type_name == TEST_TYPE),
+        event = max(  # the one just seeded
+            (
+                e
+                for e in events
+                if e.title.startswith(title) and e.type_name == TEST_TYPE
+            ),
             key=lambda e: e.created_at,
         )
         built = await run_command(

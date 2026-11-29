@@ -1,5 +1,6 @@
 """`/wgm event seed`: test events, only in dev mode."""
 
+import re
 from typing import Any
 
 import pytest
@@ -73,9 +74,13 @@ async def test_seed_posts_each_preset(
         "Orin (Liberator)" in post_words(posts["busy"])
     )
     assert "**Not attending (2)**: Vex, Nyx" in post_words(posts["busy"])
-    assert "## 🦈 [Test] Old style\n-# Shark fact: " in post_words(posts["old-style"])
-    assert "## 🦈 [Test] Busy roster\nWe're fighting the Krakens" in post_words(
-        posts["busy"]
+    assert re.search(
+        r"## 🦈 \[Test\] Old style · Kael \d\d:\d\d\n-# Shark fact: ",
+        post_words(posts["old-style"]),
+    )
+    assert re.search(
+        r"## 🦈 \[Test\] Busy roster · Kael \d\d:\d\d\nWe're fighting the Krakens",
+        post_words(posts["busy"]),
     )
     assert "Attending 8 · Tentative 2 · Not attending 2" in listed["data"]["content"]
 

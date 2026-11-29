@@ -87,7 +87,7 @@ test.describe("signed in with a smoke link", () => {
     expect(signIn.status()).toBe(204);
     const board = await (await admin.sees(theResponseTo("GET", "/api/board"))).json();
     expect(board.event.id).toBe(eventId);
-    expect(board.event.title).toBe("Busy roster");
+    expect(board.event.title).toMatch(/^Busy roster · smoke \d\d:\d\d$/);
     const placeable = board.members.slice(0, 2).map((m: { userId: string }) => m.userId);
 
     const saved = await admin.request.put(`${site}/api/board`, {
@@ -117,7 +117,7 @@ test.describe("signed in with a smoke link", () => {
     const { url } = await made.json();
 
     await admin.page.goto(url);
-    await expect(admin.page.getByRole("heading", { name: "Busy roster" })).toBeVisible();
+    await expect(admin.page.getByRole("heading", { name: /^Busy roster · smoke / })).toBeVisible();
     expect(admin.page.url()).not.toContain("#t="); // the token leaves the address bar
     await admin.attemptsTo(addShiver, move("Kael").to("Hammerhead"));
     await expect(admin.sees(theText("Saved"))).toBeVisible({ timeout: 10_000 });

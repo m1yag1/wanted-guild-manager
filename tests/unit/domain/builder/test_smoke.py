@@ -87,7 +87,7 @@ async def test_the_link_signs_in_to_a_seeded_test_event(
     assert link["url"].startswith(f"{SITE}/builder/#t=")
     assert signed_in.status_code == 204
     assert board["event"]["id"] == link["eventId"]
-    assert board["event"]["title"] == "Busy roster"
+    assert board["event"]["title"].startswith("Busy roster · smoke ")
     assert board["event"]["type"] == "Test"
     assert "Kael" in [m["name"] for m in board["members"]]
     posted = [r for r in discord.requests if r.method == "POST"]
