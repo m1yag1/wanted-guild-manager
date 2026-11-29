@@ -27,6 +27,7 @@ from wgm.domain.builder.schemas import (
     BoardOut,
     EventOut,
     MemberOut,
+    PublishOut,
     SessionIn,
     StaticOut,
 )
@@ -37,6 +38,7 @@ from wgm.domain.statics.services import (
     BoardError,
     BoardView,
     LinkError,
+    PublishError,
     StaleBoardError,
     StaticPlan,
     StaticServices,
@@ -202,3 +204,24 @@ class BuilderApiController(Controller):
             raise ClientException(str(error)) from error
         await db_session.commit()
         return _out(view, _now())
+
+    @post("/board/publish", dependencies={"signed_in": Provide(provide_session)})
+    async def publish(
+        self,
+        request: AnyRequest,
+        state: State,
+        signed_in: NamedDependency[BuilderSession],
+        db_session: NamedDependency[AsyncSession],
+    ) -> PublishOut:
+        """Post the statics in the check-ins channel, or update the last post."""
+        _require_header(request)
+        event = await _event(db_session, signed_in)
+        guild = await EventServices(db_session).guilds.for_guild(event.guild_id)
+        try:
+            view, link = await StaticServices(db_session).boards.publish(
+                event, signed_in.user_id, guild.static_channel_id, state.discord, _now()
+            )
+        except PublishError as error:
+            raise ClientException(str(error)) from error
+        await db_session.commit()
+        return PublishOut(message_url=link, board=_out(view, _now()))

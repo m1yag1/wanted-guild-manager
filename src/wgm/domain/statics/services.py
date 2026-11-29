@@ -26,6 +26,8 @@ from wgm.db.models import (
     StaticMember,
 )
 from wgm.db.models.static import NAME_LENGTH
+from wgm.domain.discord.client import DiscordApiError, DiscordClient
+from wgm.domain.statics.post import statics_components
 from wgm.domain.statics.repositories import (
     BuilderLinkRepository,
     BuilderSessionRepository,
@@ -38,6 +40,10 @@ PLACEABLE = (SignupStatus.ATTENDING, SignupStatus.TENTATIVE)
 
 class BoardError(ValueError):
     """A board that breaks a rule; the message says which, for the admin."""
+
+
+class PublishError(RuntimeError):
+    """The statics couldn't be posted; the message says what to do."""
 
 
 class StaleBoardError(RuntimeError):
@@ -200,6 +206,51 @@ class StaticBoardService(
         await self.repository.session.flush()
         await self.repository.session.refresh(board, ["statics"])  # and their members
         return self._view(event, board)
+
+    async def publish(
+        self,
+        event: Event,
+        by: str,
+        channel_id: str | None,
+        discord: DiscordClient,
+        now: datetime,
+    ) -> tuple[BoardView, str]:
+        """Post the statics in the check-ins channel, or update the last post.
+
+        Returns the board and a link to the post.
+
+        Raises:
+            PublishError: No channel is set, or the app can't post there.
+        """
+        if channel_id is None:
+            raise PublishError(
+                "Choose where statics are published first: /wgm static channel."
+            )
+        board = await self._board(event)
+        components = statics_components(self._view(event, board), by)
+        message_id = None
+        if board.message_id and board.channel_id == channel_id:
+            try:
+                await discord.edit_message(channel_id, board.message_id, components)
+                message_id = board.message_id
+            except DiscordApiError:
+                message_id = None  # deleted: post a new one
+        if message_id is None:
+            try:
+                message_id = await discord.post_message(channel_id, components)
+            except DiscordApiError as error:
+                raise PublishError(
+                    "I couldn't post in the static channel. Check it with /wgm setup."
+                ) from error
+        board.channel_id, board.message_id = channel_id, message_id
+        board.published_at, board.published_by = now, by
+        board.changed_since_publish = False
+        board.version += 1  # other admins' pages notice
+        await self.repository.session.flush()
+        link = (
+            f"https://discord.com/channels/{event.guild_id}/{channel_id}/{message_id}"
+        )
+        return self._view(event, board), link
 
     def _check(
         self, event: Event, board: StaticBoard, plans: Sequence[StaticPlan]
