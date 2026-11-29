@@ -69,9 +69,9 @@ class CommandContext:
 
     @property
     def user_id(self) -> str:
-        """Who ran the command."""
-        member = self.interaction.member
-        return member.user.id if member else ""
+        """Who ran the command or pressed the button, in a server or a DM."""
+        member, user = self.interaction.member, self.interaction.user
+        return member.user.id if member else user.id if user else ""
 
     async def may(self, roles: tuple[str, ...]) -> bool:
         """Whether the member has one of `roles` (or Manage Server).

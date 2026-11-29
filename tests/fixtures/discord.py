@@ -106,6 +106,19 @@ def wgm_command(discord_payload: LoadPayload) -> MakeCommand:
     return make
 
 
+DM_CHANNEL = "1290000000000000009"
+
+
+def _in_dm(payload: dict[str, Any], user_id: str) -> None:
+    """Make an interaction come from a DM: a user, no server or member."""
+    payload.pop("guild_id")
+    payload.pop("member")
+    payload["user"] = {"id": user_id, "username": "kael"}
+    payload["channel_id"] = DM_CHANNEL
+    if "message" in payload:
+        payload["message"]["channel_id"] = DM_CHANNEL
+
+
 MakeButton = Callable[..., bytes]
 
 
@@ -114,7 +127,8 @@ def wgm_button(discord_payload: LoadPayload) -> MakeButton:
     """A button-press interaction body for a `custom_id`.
 
     `user_id` and `nick` describe who pressed it; `message_id` is the post.
-    `values` makes it a dropdown pick instead.
+    `values` makes it a dropdown pick instead. `in_dm` presses it in a DM,
+    where Discord sends the user but no server or member.
     """
 
     def make(
@@ -124,6 +138,7 @@ def wgm_button(discord_payload: LoadPayload) -> MakeButton:
         nick: str | None = "Kael",
         message_id: str = "5550001",
         values: list[str] | None = None,
+        in_dm: bool = False,
     ) -> bytes:
         payload = json.loads(discord_payload("message_component"))
         payload["data"]["custom_id"] = custom_id
@@ -133,6 +148,8 @@ def wgm_button(discord_payload: LoadPayload) -> MakeButton:
         payload["member"]["user"]["id"] = user_id
         payload["member"]["nick"] = nick
         payload["message"] = {"id": message_id, "channel_id": "1290000000000000001"}
+        if in_dm:
+            _in_dm(payload, user_id)
         return json.dumps(payload).encode()
 
     return make
@@ -145,10 +162,14 @@ MakeForm = Callable[..., bytes]
 def wgm_form(discord_payload: LoadPayload) -> MakeForm:
     """A submitted form (modal) body for a `custom_id`, with its reason field."""
 
-    def make(custom_id: str, *, reason: str = "Working late") -> bytes:
+    def make(
+        custom_id: str, *, reason: str = "Working late", in_dm: bool = False
+    ) -> bytes:
         payload = json.loads(discord_payload("modal_submit"))
         payload["data"]["custom_id"] = custom_id
         payload["data"]["components"][0]["components"][0]["value"] = reason
+        if in_dm:
+            _in_dm(payload, payload["member"]["user"]["id"])
         return json.dumps(payload).encode()
 
     return make
