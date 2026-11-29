@@ -13,7 +13,11 @@ from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 from wgm.domain.discord.client import DiscordClient
 from wgm.domain.discord.commands import run_command
 from wgm.domain.discord.context import CommandContext, private_reply
-from wgm.domain.discord.schemas import Interaction, InteractionResponse
+from wgm.domain.discord.schemas import (
+    Interaction,
+    InteractionResponse,
+    ModalResponse,
+)
 from wgm.lib.settings import Settings
 from wgm.plugins import Plugins
 
@@ -37,7 +41,8 @@ async def finish_command(
             now=datetime.now(UTC),
             plugins=plugins,
         )
-        reply: InteractionResponse
+        # Never a form here: commands that open one run at once (`opens_form`).
+        reply: InteractionResponse | ModalResponse
         try:
             reply = await run_command(ctx)
             await session.commit()

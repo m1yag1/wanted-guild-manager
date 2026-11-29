@@ -18,6 +18,7 @@ from wgm.domain.discord.schemas import (
     AutocompleteResponse,
     Choice,
     ChoicesData,
+    InteractionData,
     InteractionOption,
     InteractionResponse,
     InteractionType,
@@ -150,12 +151,21 @@ async def help_text(ctx: CommandContext) -> str:
     return "**Wanted Guild Manager**\n" + "\n".join(lines)
 
 
-async def run_command(ctx: CommandContext) -> InteractionResponse:
+def find_subcommand(
+    plugins: Plugins, data: InteractionData | None
+) -> Subcommand | None:
+    """The /wgm subcommand an interaction ran, if it's one of ours."""
+    if data is None or data.name != "wgm":
+        return None
+    path, _ = selected(data.options)
+    return {sub.path: sub for sub in all_subcommands(plugins)}.get(path)
+
+
+async def run_command(ctx: CommandContext) -> InteractionResponse | ModalResponse:
     """Answer a /wgm slash command."""
     data = ctx.interaction.data
-    path, values = selected(data.options if data else [])
-    by_path = {sub.path: sub for sub in all_subcommands(ctx.plugins)}
-    sub = by_path.get(path) if data and data.name == "wgm" else None
+    _, values = selected(data.options if data else [])
+    sub = find_subcommand(ctx.plugins, data)
     if sub is None:
         return private_reply(f"Unknown command. {await help_text(ctx)}")
     if sub.server_only and not (ctx.interaction.guild_id and ctx.interaction.member):

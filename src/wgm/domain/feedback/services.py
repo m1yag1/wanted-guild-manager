@@ -3,11 +3,15 @@
 from datetime import datetime
 
 from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
+from attrs import frozen
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from wgm.db.models import FeedbackType
-from wgm.db.models.feedback import HINT_LENGTH
-from wgm.domain.feedback.repositories import FeedbackTypeRepository
+from wgm.db.models import Feedback, FeedbackType
+from wgm.db.models.feedback import HINT_LENGTH, TEXT_LENGTH
+from wgm.domain.feedback.repositories import (
+    FeedbackRepository,
+    FeedbackTypeRepository,
+)
 
 TYPE_LENGTH = 32
 
@@ -108,9 +112,50 @@ class FeedbackTypeService(
         return found
 
 
+@frozen
+class Sender:
+    """Who sent feedback: their Discord ID and server nickname."""
+
+    user_id: str
+    name: str
+
+
+class FeedbackService(SQLAlchemyAsyncRepositoryService[Feedback, FeedbackRepository]):
+    """Feedback members send, numbered per server."""
+
+    repository_type = FeedbackRepository
+
+    async def send(
+        self, guild_id: str, kind: FeedbackType, text: str, sender: Sender | None
+    ) -> Feedback:
+        """Save feedback under the server's next number.
+
+        `sender` None makes it anonymous: nothing about them is stored.
+
+        Raises:
+            FeedbackInputError: The text is blank or too long.
+        """
+        text = text.strip()
+        if not text or len(text) > TEXT_LENGTH:
+            raise FeedbackInputError(
+                f"Write 1 to {TEXT_LENGTH} characters of feedback."
+            )
+        return await self.create(
+            Feedback(
+                guild_id=guild_id,
+                number=await self.repository.last_number(guild_id) + 1,
+                feedback_type=kind,
+                text=text,
+                author_id=sender.user_id if sender else None,
+                author_name=sender.name if sender else None,
+            )
+        )
+
+
 class FeedbackServices:
     """The feedback plugin's services, sharing one database session."""
 
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self.types = FeedbackTypeService(session=session)
+        self.feedback = FeedbackService(session=session)

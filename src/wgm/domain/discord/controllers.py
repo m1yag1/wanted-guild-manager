@@ -11,7 +11,12 @@ from litestar.status_codes import HTTP_200_OK
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from wgm.domain.discord.client import DiscordClient
-from wgm.domain.discord.commands import press_button, suggest
+from wgm.domain.discord.commands import (
+    find_subcommand,
+    press_button,
+    run_command,
+    suggest,
+)
 from wgm.domain.discord.context import CommandContext
 from wgm.domain.discord.deferred import finish_command
 from wgm.domain.discord.guards import require_discord_signature
@@ -51,7 +56,10 @@ class DiscordController(Controller):
             return Response(InteractionResponse(type=InteractionResponseType.PONG))
         settings: Settings = state.settings
         discord: DiscordClient = state.discord
-        if data.type is InteractionType.APPLICATION_COMMAND:
+        sub = find_subcommand(state.plugins, data.data)
+        if data.type is InteractionType.APPLICATION_COMMAND and not (
+            sub and sub.opens_form
+        ):
             return Response(
                 InteractionResponse(
                     type=InteractionResponseType.DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE,
@@ -76,6 +84,8 @@ class DiscordController(Controller):
         )
         if data.type is InteractionType.APPLICATION_COMMAND_AUTOCOMPLETE:
             return Response(await suggest(ctx))
+        if data.type is InteractionType.APPLICATION_COMMAND:
+            return Response(await run_command(ctx))  # a form, so it can't wait
         answer = await press_button(ctx)
         return Response(
             answer,
