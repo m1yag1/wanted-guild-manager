@@ -15,6 +15,7 @@ from litestar.datastructures import State
 
 from wgm.db import models  # noqa: F401  (registers the tables)
 from wgm.db.config import database_config
+from wgm.domain.builder.admins import AdminCheck
 from wgm.domain.builder.controllers import BuilderApiController
 from wgm.domain.builder.pages import builder_pages
 from wgm.domain.discord.client import DiscordClient
@@ -50,6 +51,7 @@ def create_app(settings: Settings | None = None) -> Litestar:
             app.state.discord = DiscordClient(
                 settings.discord.bot_token, settings.discord.api_url, http
             )
+            app.state.admins = AdminCheck(app.state.discord)
             yield
 
     @asynccontextmanager

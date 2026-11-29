@@ -213,34 +213,30 @@ async def test_without_a_session_the_board_is_closed(
 
 
 @pytest.mark.anyio
-async def test_losing_the_admin_role_cuts_access(
+@pytest.mark.parametrize(
+    ("member", "status"),
+    [
+        ((200, {"roles": ["77"]}), 200),  # Administrator counts as an admin
+        ((200, {"roles": []}), 403),  # wgm-admin taken away
+        ((404, {"message": "Unknown Member"}), 403),  # left the server
+    ],
+)
+async def test_the_board_checks_the_person_is_still_an_admin(
     client: AsyncTestClient[Litestar],
     db_config: SQLAlchemyAsyncConfig,
     discord: FakeDiscordApi,
+    member: tuple[int, dict[str, Any]],
+    status: int,
 ) -> None:
     event = await _event(db_config)
     await _sign_in(client, await _link(db_config, event))
+    discord.responses[f"GET /guilds/{GUILD_ID}/members/{ADMIN_ID}"] = member
 
-    discord.responses[f"GET /guilds/{GUILD_ID}/members/{ADMIN_ID}"] = (
-        200,
-        {"roles": ["77"]},
-    )
-    via_administrator = await client.get("/api/board")  # Administrator counts
-    discord.responses[f"GET /guilds/{GUILD_ID}/members/{ADMIN_ID}"] = (
-        200,
-        {"roles": []},
-    )
-    no_role = await client.get("/api/board")
-    discord.responses[f"GET /guilds/{GUILD_ID}/members/{ADMIN_ID}"] = (
-        404,
-        {"message": "Unknown Member"},
-    )
-    left = await client.get("/api/board")
+    response = await client.get("/api/board")
 
-    assert via_administrator.status_code == 200
-    assert no_role.status_code == 403
-    assert "wgm-admin" in no_role.json()["detail"]
-    assert left.status_code == 403
+    assert response.status_code == status
+    if status == 403:
+        assert "wgm-admin" in response.json()["detail"]
 
 
 @pytest.mark.anyio

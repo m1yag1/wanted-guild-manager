@@ -52,3 +52,19 @@ async def test_the_page_is_always_rechecked_but_its_hashed_files_are_kept(
     kept = set(script.headers["cache-control"].split(", "))
     assert kept == {"public", "max-age=31536000", "immutable"}
     assert script.text == "console.log(1)"
+
+
+@pytest.mark.anyio
+async def test_the_demo_is_the_same_page_at_demo(
+    settings: Settings, tmp_path: Path
+) -> None:
+    (tmp_path / "index.html").write_text("<div id=root></div>")
+    (tmp_path / "assets").mkdir()
+    app = create_app(attrs.evolve(settings, web_dir=tmp_path))
+
+    async with AsyncTestClient(app) as client:
+        demo = await client.get("/demo/")
+
+    assert demo.status_code == 200
+    assert demo.text == "<div id=root></div>"
+    assert demo.headers["cache-control"] == "no-cache"
