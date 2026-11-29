@@ -114,21 +114,3 @@ Run the `STAGING_ENV` command again whenever `.env.staging` changes (for
 example a new `WGM_SMOKE_SECRET`). Otherwise the next CI deploy installs the
 old values. After a new droplet, set `STAGING_IP` and `STAGING_KNOWN_HOSTS`
 again.
-
-## 9. Bot GitHub App
-
-Claude works on GitHub as `m1yag1-agent[bot]`, through
-`uv run inv github.bot --run "<git or gh command>"` (see `tasks/bot.py`).
-
-1. Create a GitHub App owned by your account and install it on this
-   repository only.
-2. Repository permissions: Contents, Pull requests, Workflows, Actions and
-   Environments read and write (Metadata read comes with them). It doesn't
-   get Administration or Secrets.
-3. Make a private key and store it base64 encoded in the macOS Keychain under
-   the service and account names in `tasks/bot.py`.
-4. For a new app, update `CLIENT_ID` and `BOT_USER_ID` in `tasks/bot.py`.
-5. Check it: `uv run inv github.bot --check`.
-
-Apply the repository settings (merge rules, labels, Dependabot) with your own
-login: `uv run inv github.apply-settings`.
