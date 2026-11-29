@@ -13,8 +13,16 @@ if TYPE_CHECKING:
     from wgm.domain.discord.client import DiscordClient
 
 ADMIN_ROLE = "wgm-admin"
-WGM_ROLES = (ADMIN_ROLE,)
-"""Roles `/wgm setup` creates."""
+GUILDMATE_ROLE = "wgm-guildmate"
+"""Members of the in-game guild, as opposed to everyone in the server.
+
+Event reminders only go to them.
+"""
+WGM_ROLES = {
+    ADMIN_ROLE: "the members who run events",
+    GUILDMATE_ROLE: "every member of the in-game guild, so reminders reach them",
+}
+"""Roles `/wgm setup` creates, with who should get each one."""
 
 ADMINISTRATOR = 1 << 3
 MANAGE_GUILD = 1 << 5

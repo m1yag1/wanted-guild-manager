@@ -1,10 +1,15 @@
-"""The Discord client's short-lived role cache."""
+"""The Discord client: role cache, rate limits, members and DMs."""
 
 import httpx
 import pytest
 
 from tests.fixtures.discord_api import FakeDiscordApi
-from wgm.domain.discord.client import ROLE_NAMES_SECONDS, DiscordApiError, DiscordClient
+from wgm.domain.discord.client import (
+    ROLE_NAMES_SECONDS,
+    DiscordApiError,
+    DiscordClient,
+    DmClosedError,
+)
 
 ROLES = "/guilds/1/roles"
 
@@ -68,3 +73,72 @@ async def test_giving_up_after_five_rate_limits(discord_api: FakeDiscordApi) -> 
         discord = DiscordClient("t", discord_api.url, http, sleep=sleep)
         with pytest.raises(DiscordApiError, match="429"):
             await discord.edit_message("7", "8", [])
+
+
+def _member(user_id: int) -> dict[str, object]:
+    return {"user": {"id": str(user_id)}, "roles": []}
+
+
+@pytest.mark.anyio
+async def test_members_are_listed_a_page_at_a_time(
+    discord_api: FakeDiscordApi,
+) -> None:
+    first = [_member(n) for n in range(1, 1001)]
+    discord_api.responses["GET /guilds/1/members?limit=1000&after=0"] = (200, first)
+    discord_api.responses["GET /guilds/1/members?limit=1000&after=1000"] = (
+        200,
+        [_member(1001)],
+    )
+
+    async with httpx.AsyncClient() as http:
+        members = await DiscordClient("t", discord_api.url, http).members("1")
+
+    assert len(members) == 1001
+    assert members[-1]["user"] == {"id": "1001"}
+
+
+@pytest.mark.anyio
+async def test_a_dm_opens_the_channel_then_posts(discord_api: FakeDiscordApi) -> None:
+    discord_api.responses["POST /users/@me/channels"] = (200, {"id": "77"})
+
+    async with httpx.AsyncClient() as http:
+        channel = await DiscordClient("t", discord_api.url, http).send_dm("5", [])
+
+    assert channel == "77"
+    assert [(r.method, r.path) for r in discord_api.requests] == [
+        ("POST", "/users/@me/channels"),
+        ("POST", "/channels/77/messages"),
+    ]
+    assert discord_api.requests[0].body == {"recipient_id": "5"}
+
+
+@pytest.mark.anyio
+async def test_closed_dms_raise_their_own_error(discord_api: FakeDiscordApi) -> None:
+    discord_api.responses["POST /users/@me/channels"] = (200, {"id": "77"})
+    discord_api.responses["POST /channels/77/messages"] = (
+        403,
+        {"message": "Cannot send messages to this user", "code": 50007},
+    )
+
+    async with httpx.AsyncClient() as http:
+        discord = DiscordClient("t", discord_api.url, http)
+        with pytest.raises(DmClosedError) as raised:
+            await discord.send_dm("5", [])
+
+    assert (raised.value.status, raised.value.code) == (403, 50007)
+
+
+@pytest.mark.anyio
+async def test_other_errors_keep_their_code(discord_api: FakeDiscordApi) -> None:
+    discord_api.responses["GET /channels/7"] = (404, {"code": 10003})
+    discord_api.responses["GET /channels/8"] = (500, "oops")
+
+    async with httpx.AsyncClient() as http:
+        discord = DiscordClient("t", discord_api.url, http)
+        with pytest.raises(DiscordApiError) as known:
+            await discord.channel("7")
+        with pytest.raises(DiscordApiError) as unknown:
+            await discord.channel("8")
+
+    assert not isinstance(known.value, DmClosedError)
+    assert (known.value.code, unknown.value.code) == (10003, None)

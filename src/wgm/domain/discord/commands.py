@@ -36,7 +36,7 @@ async def _setup(ctx: CommandContext, values: dict[str, Any]) -> InteractionResp
     for name in created:
         await ctx.discord.create_role(ctx.guild_id, name)
     lines = [
-        f"Created {', '.join(created)}. Give it to the members who run events."
+        "\n".join(f"Created {name}. Give it to {WGM_ROLES[name]}." for name in created)
         if created
         else "All WGM roles already exist."
     ]
