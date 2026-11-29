@@ -160,14 +160,22 @@ MakeForm = Callable[..., bytes]
 
 @pytest.fixture
 def wgm_form(discord_payload: LoadPayload) -> MakeForm:
-    """A submitted form (modal) body for a `custom_id`, with its reason field."""
+    """A submitted form (modal) body for a `custom_id`, with one text field.
+
+    The field is the Not attending reason unless `field` names another.
+    """
 
     def make(
-        custom_id: str, *, reason: str = "Working late", in_dm: bool = False
+        custom_id: str,
+        *,
+        reason: str = "Working late",
+        in_dm: bool = False,
+        field: str = "reason",
     ) -> bytes:
         payload = json.loads(discord_payload("modal_submit"))
         payload["data"]["custom_id"] = custom_id
         payload["data"]["components"][0]["components"][0]["value"] = reason
+        payload["data"]["components"][0]["components"][0]["custom_id"] = field
         if in_dm:
             _in_dm(payload, payload["member"]["user"]["id"])
         return json.dumps(payload).encode()

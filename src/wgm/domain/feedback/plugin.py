@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 
 from wgm.domain.discord.context import ButtonHandler, CommandContext, Subcommand
-from wgm.domain.feedback.commands import SUBCOMMANDS
+from wgm.domain.feedback.commands import PREFIX, SUBCOMMANDS, submit
 from wgm.plugins.spec import Job, PluginConfig, SettingSpec
 
 
@@ -14,7 +14,7 @@ class FeedbackPlugin:
     settings: tuple[SettingSpec, ...] = ()
 
     def subcommands(self) -> tuple[Subcommand, ...]:
-        """`/wgm feedback types`."""
+        """`/wgm feedback send` and `/wgm feedback types`."""
         return SUBCOMMANDS
 
     def dev_subcommands(self) -> tuple[Subcommand, ...]:
@@ -22,8 +22,8 @@ class FeedbackPlugin:
         return ()
 
     def buttons(self) -> Mapping[str, ButtonHandler]:
-        """None yet."""
-        return {}
+        """The feedback form."""
+        return {PREFIX: submit}
 
     def jobs(self, config: PluginConfig) -> tuple[Job, ...]:
         """None."""

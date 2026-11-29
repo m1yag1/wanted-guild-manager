@@ -1,9 +1,9 @@
 """Data access for the feedback plugin: every query lives here."""
 
 from advanced_alchemy.repository import SQLAlchemyAsyncRepository
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from wgm.db.models import FeedbackType
+from wgm.db.models import Feedback, FeedbackType
 
 
 class FeedbackTypeRepository(SQLAlchemyAsyncRepository[FeedbackType]):
@@ -24,3 +24,16 @@ class FeedbackTypeRepository(SQLAlchemyAsyncRepository[FeedbackType]):
             .order_by(FeedbackType.created_at, FeedbackType.name)
         )
         return list(await self.session.scalars(statement))
+
+
+class FeedbackRepository(SQLAlchemyAsyncRepository[Feedback]):
+    """What members sent."""
+
+    model_type = Feedback
+
+    async def last_number(self, guild_id: str) -> int:
+        """The highest feedback number in a server, or 0 before any."""
+        statement = select(func.max(Feedback.number)).where(
+            Feedback.guild_id == guild_id
+        )
+        return int(await self.session.scalar(statement) or 0)

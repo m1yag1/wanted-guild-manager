@@ -88,8 +88,11 @@ class CommandContext:
         )
 
 
-Handler = Callable[[CommandContext, dict[str, Any]], Awaitable[InteractionResponse]]
-"""Answers one subcommand, given its option values."""
+Handler = Callable[
+    [CommandContext, dict[str, Any]], Awaitable[InteractionResponse | ModalResponse]
+]
+"""Answers one subcommand, given its option values. Only `opens_form`
+subcommands may answer with a form."""
 ButtonHandler = Callable[
     [CommandContext], Awaitable[InteractionResponse | ModalResponse]
 ]
@@ -113,6 +116,9 @@ class Subcommand:
     """Only makes sense in a server, not in a direct message."""
     suggest: Suggest | None = None
     """Answers options marked `autocomplete` as the member types."""
+    opens_form: bool = False
+    """Answers with a form, at once: Discord can't show a form after
+    "thinking...", so it must answer within 3 seconds."""
 
     @property
     def usage(self) -> str:

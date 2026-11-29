@@ -9,7 +9,7 @@ needs the wgm-admin role in the test server.
 
 import hmac
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 import msgspec
 from litestar import Controller, Request, post
@@ -72,6 +72,11 @@ def _content(reply: InteractionResponse) -> str:
     return reply.data.content if reply.data else ""
 
 
+async def _run(ctx: CommandContext) -> InteractionResponse:
+    """Run a command that answers with a message, never a form."""
+    return cast(InteractionResponse, await run_command(ctx))
+
+
 class SmokeController(Controller):
     """Registered only in dev mode."""
 
@@ -113,7 +118,7 @@ class SmokeController(Controller):
             )
 
         roles = list(member.get("roles", []))
-        seeded = await run_command(
+        seeded = await _run(
             ctx(
                 _command(
                     settings, roles, channel_id, "event", "seed", ("preset", PRESET)
@@ -135,7 +140,7 @@ class SmokeController(Controller):
             ),
             key=lambda e: e.created_at,
         )
-        built = await run_command(
+        built = await _run(
             ctx(
                 _command(
                     settings,
