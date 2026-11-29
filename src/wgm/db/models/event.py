@@ -105,6 +105,12 @@ class Event(UUIDAuditBase):
     but the row and its sign ups are kept."""
     deleted_by: Mapped[str | None] = mapped_column(String(32), default=None)
     """Discord user ID of the admin who deleted it."""
+    reminded_at: Mapped[datetime | None] = mapped_column(
+        DateTimeUTC(timezone=True), default=None
+    )
+    """When an admin DMed the members who hadn't answered. Once per event."""
+    reminded_by: Mapped[str | None] = mapped_column(String(32), default=None)
+    """Discord user ID of the admin who sent the reminders."""
 
     @property
     def type_name(self) -> str:

@@ -33,6 +33,7 @@ def test_wgm_groups_event_subcommands() -> None:
         "channel",
         "close-time",
         "settings",
+        "remind",
     ]
     assert [o["name"] for o in top["config"]["options"]] == ["show"]
 
