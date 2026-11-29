@@ -18,6 +18,7 @@ from wgm.db.config import database_config
 from wgm.domain.builder.admins import AdminCheck
 from wgm.domain.builder.controllers import BuilderApiController
 from wgm.domain.builder.pages import builder_pages
+from wgm.domain.builder.smoke import SmokeController
 from wgm.domain.discord.client import DiscordClient
 from wgm.domain.discord.controllers import DiscordController
 from wgm.domain.system.controllers import SystemController
@@ -66,6 +67,7 @@ def create_app(settings: Settings | None = None) -> Litestar:
             DiscordController,
             BuilderApiController,
             *builder_pages(settings.web_dir),
+            *([SmokeController] if settings.dev_mode else []),
         ],
         plugins=[plugins.granian, SQLAlchemyPlugin(config=db)],
         lifespan=[discord_client, plugin_jobs],
