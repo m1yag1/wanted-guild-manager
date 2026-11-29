@@ -10,6 +10,9 @@ from wgm.domain.events.class_picker import PREFIX as CLASS
 from wgm.domain.events.class_picker import pick_class
 from wgm.domain.events.closing import close_job
 from wgm.domain.events.commands import SUBCOMMANDS, setup_line
+from wgm.domain.events.remind import PREFIX as REMIND
+from wgm.domain.events.remind import SUBCOMMAND as REMIND_COMMAND
+from wgm.domain.events.remind import press as press_remind
 from wgm.domain.events.seed import DEV_SUBCOMMANDS
 from wgm.plugins.spec import Job, PluginConfig, SettingSpec
 
@@ -35,20 +38,21 @@ class EventPlugin:
     )
 
     def subcommands(self) -> tuple[Subcommand, ...]:
-        """`/wgm event create`, `list`, `channel`, `close-time`, `settings`."""
-        return SUBCOMMANDS
+        """`/wgm event create`, `list`, `remind`, `settings` and the rest."""
+        return (*SUBCOMMANDS, REMIND_COMMAND)
 
     def dev_subcommands(self) -> tuple[Subcommand, ...]:
         """`/wgm event seed`, to post test events."""
         return DEV_SUBCOMMANDS
 
     def buttons(self) -> Mapping[str, ButtonHandler]:
-        """Sign-up buttons, the Not attending form, the class dropdown, cancel-all."""
+        """Sign-up buttons, the reason form, class dropdown, cancel-all, remind."""
         return {
             "signup": press,
             REASON: submit_reason,
             CLASS: pick_class,
             CANCEL_ALL: press_cancel_all,
+            REMIND: press_remind,
         }
 
     def jobs(self, config: PluginConfig) -> tuple[Job, ...]:
