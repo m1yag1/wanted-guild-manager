@@ -23,10 +23,14 @@ EVENT = {"title": "Siege night", "type": "Siege", "date": "2099-12-05", "time": 
 
 @pytest.fixture
 def roles(discord_api: FakeDiscordApi) -> FakeDiscordApi:
-    """The server already has the wgm-admin role."""
+    """The server already has the WGM roles."""
     discord_api.responses[ROLES] = (
         200,
-        [{"id": "1", "name": "@everyone"}, {"id": ADMIN_ROLE_ID, "name": "wgm-admin"}],
+        [
+            {"id": "1", "name": "@everyone"},
+            {"id": ADMIN_ROLE_ID, "name": "wgm-admin"},
+            {"id": "901", "name": "wgm-guildmate"},
+        ],
     )
     return discord_api
 
@@ -139,7 +143,7 @@ async def test_listing_with_no_events(
 
 
 @pytest.mark.anyio
-async def test_setup_creates_the_admin_role(
+async def test_setup_creates_the_admin_and_guildmate_roles(
     interact: Interact, wgm_command: MakeCommand, discord_api: FakeDiscordApi
 ) -> None:
     discord_api.responses[ROLES] = (200, [{"id": "1", "name": "@everyone"}])
@@ -148,10 +152,30 @@ async def test_setup_creates_the_admin_role(
     reply = await interact(wgm_command("setup", permissions=MANAGE_SERVER))
 
     created = [r for r in discord_api.requests if r.method == "POST"]
-    assert created[0].body == {"name": "wgm-admin", "mentionable": False}
+    assert [r.body for r in created] == [
+        {"name": "wgm-admin", "mentionable": False},
+        {"name": "wgm-guildmate", "mentionable": False},
+    ]
     assert created[0].authorization == "Bot test-token"
-    assert _content(reply).startswith("Created wgm-admin.")
+    assert _content(reply).startswith(
+        "Created wgm-admin. Give it to the members who run events.\n"
+        "Created wgm-guildmate. Give it to every member of the in-game guild"
+    )
     assert "Next, choose where events go" in _content(reply)
+
+
+@pytest.mark.anyio
+async def test_setup_adds_only_the_missing_role(
+    interact: Interact, wgm_command: MakeCommand, discord_api: FakeDiscordApi
+) -> None:
+    discord_api.responses[ROLES] = (200, [{"id": ADMIN_ROLE_ID, "name": "wgm-admin"}])
+    discord_api.responses[CREATE_ROLE] = (200, {"id": "901", "name": "wgm-guildmate"})
+
+    reply = await interact(wgm_command("setup", roles=(ADMIN_ROLE_ID,)))
+
+    created = [r.body for r in discord_api.requests if r.method == "POST"]
+    assert created == [{"name": "wgm-guildmate", "mentionable": False}]
+    assert _content(reply).startswith("Created wgm-guildmate.")
 
 
 @pytest.mark.anyio

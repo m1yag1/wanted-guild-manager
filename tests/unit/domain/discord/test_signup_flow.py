@@ -37,6 +37,7 @@ def roles(discord_api: FakeDiscordApi) -> FakeDiscordApi:
         [
             {"id": GUILD_ID, "name": "@everyone", "permissions": POSTING},
             {"id": ADMIN_ROLE_ID, "name": "wgm-admin", "permissions": "0"},
+            {"id": "901", "name": "wgm-guildmate", "permissions": "0"},
         ],
     )
     discord_api.responses[f"GET /guilds/{GUILD_ID}/members/{APP_ID}"] = (

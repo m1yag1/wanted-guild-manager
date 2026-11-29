@@ -16,9 +16,21 @@ ROLE_NAMES_SECONDS = 60.0
 class DiscordApiError(RuntimeError):
     """Discord answered with an error."""
 
-    def __init__(self, status: int, detail: str) -> None:
+    def __init__(self, status: int, detail: str, code: int | None = None) -> None:
         super().__init__(f"Discord API error {status}: {detail}")
         self.status = status
+        self.code = code
+        """Discord's own error code from the body, such as 50007."""
+
+
+class DmClosedError(DiscordApiError):
+    """The member's privacy settings don't let the bot DM them."""
+
+
+CANNOT_DM = 50007
+"""Discord's code for "Cannot send messages to this user"."""
+MEMBERS_PAGE = 1000
+"""The most members Discord lists in one call."""
 
 
 IS_COMPONENTS_V2 = 1 << 15
@@ -43,6 +55,13 @@ def _retry_after(response: httpx.Response) -> float:
         return float(response.json()["retry_after"])
     except (ValueError, KeyError, TypeError):
         return float(response.headers.get("Retry-After", "1"))
+
+
+def _error_code(response: httpx.Response) -> int | None:
+    try:
+        return int(response.json()["code"])
+    except (ValueError, KeyError, TypeError):
+        return None
 
 
 @frozen
@@ -80,7 +99,9 @@ class DiscordClient:
             # Discord says how long to wait, such as 13 post edits in a row.
             await self.sleep(_retry_after(response))
         if response.is_error:
-            raise DiscordApiError(response.status_code, response.text)
+            code = _error_code(response)
+            error = DmClosedError if code == CANNOT_DM else DiscordApiError
+            raise error(response.status_code, response.text, code)
         return response.json() if response.content else None
 
     async def roles(self, guild_id: str) -> list[dict[str, Any]]:
@@ -105,6 +126,33 @@ class DiscordClient:
             "GET", f"/guilds/{guild_id}/members/{user_id}"
         )
         return member
+
+    async def members(self, guild_id: str) -> list[dict[str, Any]]:
+        """Everyone in a server, a page at a time.
+
+        Needs the Server Members Intent turned on for the app.
+        """
+        found: list[dict[str, Any]] = []
+        after = "0"
+        while True:
+            page: list[dict[str, Any]] = await self._call(
+                "GET",
+                f"/guilds/{guild_id}/members?limit={MEMBERS_PAGE}&after={after}",
+            )
+            found += page
+            if len(page) < MEMBERS_PAGE:
+                return found
+            after = page[-1]["user"]["id"]
+
+    async def send_dm(self, user_id: str, components: list[dict[str, Any]]) -> str:
+        """DM a user and return the DM channel's ID.
+
+        Raises DmClosedError when their privacy settings block it.
+        """
+        dm = await self._call("POST", "/users/@me/channels", {"recipient_id": user_id})
+        channel_id = str(dm["id"])
+        await self.post_message(channel_id, components)
+        return channel_id
 
     async def channel(self, channel_id: str) -> dict[str, Any]:
         """A channel, including its permission overwrites. 403 if unseen."""
