@@ -6,7 +6,7 @@ export function balance(board: Board, party: Static): Record<Role, number> {
   const counts = { Tank: 0, Healer: 0, DPS: 0 };
   for (const id of party.memberIds) {
     const member = board.members.find((m) => m.userId === id);
-    if (member) counts[member.role]++;
+    if (member?.role) counts[member.role]++;
   }
   return counts;
 }
@@ -106,7 +106,7 @@ export function destinations(board: Board, member: Member): Destination[] {
     .map((party): Destination => {
       if (party.locked) return { party, status: "locked" };
       if (party.memberIds.length >= 6) return { party, status: "full" };
-      const needs = emptyRoles(board, party).includes(member.role);
+      const needs = member.role !== null && emptyRoles(board, party).includes(member.role);
       return { party, status: needs ? "needs" : "open" };
     })
     .sort((a, b) => order[a.status] - order[b.status]);

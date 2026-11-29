@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { ApiError } from "@/api/api";
 import { FakeApi } from "@/api/fakeApi";
 import { ApiProvider } from "@/api/context";
 import { ShiverBoard } from "./shiver-board";
 afterEach(cleanup);
-async function start(api = new FakeApi()) {
+async function start(api = new FakeApi(), checkEveryMs = 60_000) {
   render(
     <ApiProvider api={api}>
-      <ShiverBoard />
+      <ShiverBoard checkEveryMs={checkEveryMs} />
     </ApiProvider>,
   );
   await screen.findByRole("heading", { name: "Castle Siege" });
@@ -158,5 +159,53 @@ describe("Shiver board interactions", () => {
     expect(
       within(screen.getByRole("complementary")).getByRole("button", { name: /^Lunara,/ }),
     ).toBeInTheDocument();
+  });
+  it("shows another admin's changes when nothing here is unsaved", async () => {
+    const api = await start(new FakeApi(), 50);
+    const b = await api.getBoard("x");
+    await api.saveBoard("x", {
+      ...b,
+      statics: b.statics.map((s) =>
+        s.id === "s2" ? { ...s, memberIds: [...s.memberIds, "m3"] } : s,
+      ),
+    });
+
+    expect(await screen.findByText("Updated by another admin")).toBeInTheDocument();
+    expect(within(shiver("Mako")).getByRole("button", { name: /^Brutus,/ })).toBeInTheDocument();
+  });
+
+  it("warns before saving over another admin's changes", async () => {
+    const api = await start(new FakeApi(), 50);
+    fireEvent.click(screen.getByRole("button", { name: "Delete Tiger" })); // unsaved for a second
+    const b = await api.getBoard("x");
+    await api.saveBoard("x", { ...b, event: { ...b.event, title: "Other" } });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Another admin changed this board");
+  });
+
+  it("notes when sign-ups are still open", async () => {
+    const api = new FakeApi();
+    const b = await api.getBoard("x");
+    await start(new FakeApi({ ...b, event: { ...b.event, signupsOpen: true } }));
+
+    expect(
+      screen.getByText("Sign-ups are still open, so the list may change."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the server's reason when the board can't load", async () => {
+    class ExpiredLink extends FakeApi {
+      override async getBoard(): Promise<never> {
+        throw new ApiError(401, "This link has expired. Get a new one with /wgm static build.");
+      }
+    }
+    const api = new ExpiredLink();
+    render(
+      <ApiProvider api={api}>
+        <ShiverBoard />
+      </ApiProvider>,
+    );
+
+    expect(await screen.findByText(/This link has expired/)).toBeInTheDocument();
   });
 });
