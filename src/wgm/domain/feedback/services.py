@@ -1,0 +1,116 @@
+"""The feedback plugin's rules: kinds of feedback, and later the feedback."""
+
+from datetime import datetime
+
+from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from wgm.db.models import FeedbackType
+from wgm.db.models.feedback import HINT_LENGTH
+from wgm.domain.feedback.repositories import FeedbackTypeRepository
+
+TYPE_LENGTH = 32
+
+
+class FeedbackInputError(ValueError):
+    """What an admin typed can't be used; the message says why."""
+
+
+def _named(types: list[FeedbackType], typed: str) -> FeedbackType | None:
+    """The type that `typed` names, ignoring case and spaces at the ends."""
+    wanted = typed.strip().casefold()
+    return next((kind for kind in types if kind.name.casefold() == wanted), None)
+
+
+class FeedbackTypeService(
+    SQLAlchemyAsyncRepositoryService[FeedbackType, FeedbackTypeRepository]
+):
+    """Each server's kinds of feedback. Removing one archives it."""
+
+    repository_type = FeedbackTypeRepository
+
+    async def _all(self, guild_id: str) -> list[FeedbackType]:
+        """Every type the server has had, archived ones too, oldest first.
+
+        A server that has never had any gets a copy of the starter rows.
+        """
+        found = await self.repository.owned_by(guild_id)
+        if not found:
+            starters = await self.repository.owned_by(None)
+            found = list(
+                await self.create_many(
+                    [
+                        FeedbackType(guild_id=guild_id, name=t.name, hint=t.hint)
+                        for t in starters
+                    ]
+                )
+            )
+        return found
+
+    async def listed(self, guild_id: str) -> list[FeedbackType]:
+        """The server's current kinds of feedback."""
+        return [kind for kind in await self._all(guild_id) if kind.archived_at is None]
+
+    async def find(self, guild_id: str, typed: str) -> FeedbackType | None:
+        """The listed type that `typed` names, ignoring case, or None."""
+        return _named(await self.listed(guild_id), typed)
+
+    async def add(self, guild_id: str, name: str) -> list[FeedbackType]:
+        """Put a kind of feedback on the list, or back on it, and return the list.
+
+        Raises:
+            FeedbackInputError: The name is blank, too long or already listed.
+        """
+        name = " ".join(name.split())
+        if not name or len(name) > TYPE_LENGTH:
+            raise FeedbackInputError(f"Use a name of 1 to {TYPE_LENGTH} characters.")
+        every = await self._all(guild_id)
+        found = _named(every, name)
+        if found is not None and found.archived_at is None:
+            raise FeedbackInputError(f"**{name}** is already on the list.")
+        if found is None:
+            await self.create(FeedbackType(guild_id=guild_id, name=name))
+        else:
+            found.archived_at = None
+            await self.update(found)
+        return await self.listed(guild_id)
+
+    async def remove(
+        self, guild_id: str, name: str, now: datetime
+    ) -> list[FeedbackType]:
+        """Archive a kind of feedback and return the list. Its feedback keeps it.
+
+        Raises:
+            FeedbackInputError: It isn't on the list.
+        """
+        found = await self._listed_one(guild_id, name)
+        found.archived_at = now
+        await self.update(found)
+        return await self.listed(guild_id)
+
+    async def set_hint(self, guild_id: str, name: str, hint: str) -> FeedbackType:
+        """Change the hint members see for a type; blank or - clears it.
+
+        Raises:
+            FeedbackInputError: It isn't on the list, or the hint is too long.
+        """
+        hint = " ".join(hint.split())
+        if len(hint) > HINT_LENGTH:
+            raise FeedbackInputError(f"Keep the hint to {HINT_LENGTH} characters.")
+        found = await self._listed_one(guild_id, name)
+        found.hint = None if hint in ("", "-") else hint
+        return await self.update(found)
+
+    async def _listed_one(self, guild_id: str, name: str) -> FeedbackType:
+        found = await self.find(guild_id, name)
+        if found is None:
+            raise FeedbackInputError(f"**{name.strip()}** isn't on the list.")
+        return found
+
+
+class FeedbackServices:
+    """The feedback plugin's services, sharing one database session."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+        self.types = FeedbackTypeService(session=session)

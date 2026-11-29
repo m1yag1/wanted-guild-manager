@@ -14,6 +14,7 @@ from wgm.domain.discord.context import (
 )
 from wgm.domain.discord.schemas import InteractionResponse
 from wgm.domain.events.plugin import EventPlugin
+from wgm.domain.feedback.plugin import FeedbackPlugin
 from wgm.domain.statics.plugin import StaticPlugin
 from wgm.lib.settings import DiscordSettings, Settings
 from wgm.plugins import (
@@ -79,17 +80,25 @@ def _settings(**env: str) -> Settings:
 
 
 def test_the_installed_plugins_follow_the_plugin_shape() -> None:
-    plugins: list[WgmPlugin] = [EventPlugin(), StaticPlugin()]
+    plugins: list[WgmPlugin] = [EventPlugin(), StaticPlugin(), FeedbackPlugin()]
 
-    assert list(installed()) == ["event", "static"]
-    assert [installed()[p.name]().name for p in plugins] == ["event", "static"]
+    assert sorted(installed()) == ["event", "feedback", "static"]
+    assert [installed()[p.name]().name for p in plugins] == [
+        "event",
+        "static",
+        "feedback",
+    ]
 
 
 def test_events_are_on_by_default() -> None:
     plugins = load_plugins(SETTINGS)
 
-    assert plugins.names == ("event", "static")
-    assert plugins.config == {"event": {"close_check_seconds": 60.0}, "static": {}}
+    assert plugins.names == ("event", "static", "feedback")
+    assert plugins.config == {
+        "event": {"close_check_seconds": 60.0},
+        "static": {},
+        "feedback": {},
+    }
 
 
 def test_plugin_settings_are_read_and_parsed() -> None:
