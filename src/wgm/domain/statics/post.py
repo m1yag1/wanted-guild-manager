@@ -19,16 +19,17 @@ TARGETS = {"Tank": 1, "Healer": 1, "DPS": STATIC_SIZE - 2}
 
 
 def _member_line(member: "BoardMember") -> str:
+    """🛡️ **Kael** (Crusader), like the sign-up post: name first, notes after."""
     icon = ROLE_ICONS.get(member.role or "", "▫️")
-    what = member.class_name or member.role or "No class"
-    notes = (
-        " (withdrew)"
+    status = (
+        "withdrew"
         if member.withdrawn
-        else " (tentative)"
+        else "tentative"
         if member.status is SignupStatus.TENTATIVE
         else ""
     )
-    return f"{icon} **{what}** · {member.name}{notes}"
+    notes = [note for note in (member.class_name, status) if note]
+    return f"{icon} **{member.name}**" + (f" ({', '.join(notes)})" if notes else "")
 
 
 def _missing(static: "StaticPlan", members: dict[str, "BoardMember"]) -> str:

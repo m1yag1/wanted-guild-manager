@@ -61,7 +61,7 @@ def test_extra_roles_leave_open_slots_and_withdrawn_members_are_marked() -> None
     text = _text(crowded, left, empty, members=roster)
 
     assert "-# Missing: DPS" in text  # two tanks took a DPS slot
-    assert "▫️ **No class** · P9 (withdrew)" in text
+    assert "▫️ **P9** (withdrew)" in text
     assert "### 3. Thresher (0/6)\nNobody yet" in text
 
 
@@ -77,3 +77,16 @@ def test_a_full_static_with_two_healers_still_shows_the_missing_dps() -> None:
     )
 
     assert "-# Missing: DPS" in text
+
+
+def test_members_read_like_the_sign_up_post() -> None:
+    roster = (
+        _member("1", "Healer", "Seeker"),
+        _member("2", "DPS", "Mobilist", status=SignupStatus.TENTATIVE),
+        _member("3", "Tank"),
+    )
+    text = _text(StaticPlan("a", "Mako", ("1", "2", "3")), members=roster)
+
+    assert "💚 **P1** (Seeker)" in text
+    assert "🗡️ **P2** (Mobilist, tentative)" in text
+    assert "🛡️ **P3**\n" in text  # no class yet: just the name
