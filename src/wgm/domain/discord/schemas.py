@@ -148,6 +148,9 @@ class Interaction(msgspec.Struct):
     guild_id: str | None = None
     channel_id: str | None = None
     member: Member | None = None
+    """Who acted, in a server."""
+    user: User | None = None
+    """Who acted, in a direct message, where there's no member."""
     message: Message | None = None
 
 
