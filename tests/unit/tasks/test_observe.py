@@ -3,10 +3,11 @@ from pathlib import Path
 import pytest
 from invoke.context import Context
 
-from tasks.config import DropletConfig
+from tasks.config import ROOT, DropletConfig
 from tasks.observe import (
     logs_command,
     logs_task,
+    smoke_task,
     ssh_command,
     status_command,
     status_task,
@@ -129,3 +130,30 @@ def test_status_task_without_a_bot_token(
     )
 
     assert "not checked" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("install", [False, True])
+def test_smoke_runs_playwright_against_the_live_site(
+    fake_command: MakeFakeCommand,
+    config_file: Path,
+    written_inventory: Path,
+    install: bool,
+) -> None:
+    npm = fake_command("npm", env_keys=("WGM_SITE",))
+
+    smoke_task(
+        Context(),
+        env="staging",
+        npm=str(npm.path),
+        install=install,
+        config_file=str(config_file),
+        inventory=str(written_inventory),
+    )
+
+    calls = npm.calls()
+    web = str(ROOT / "web")
+    assert calls[-1]["args"] == ["--prefix", web, "run", "smoke"]
+    assert calls[-1]["env"]["WGM_SITE"] == "https://staging.203-0-113-7.sslip.io"
+    assert len(calls) == (2 if install else 1)
+    if install:
+        assert calls[0]["args"][-3:] == ["install", "--with-deps", "chromium"]

@@ -10,7 +10,8 @@
     "format": "prettier --write .",
     "test": "vitest run --coverage",
     "check": "prettier --check . && eslint . && npm test && npm run build",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "smoke": "playwright test"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

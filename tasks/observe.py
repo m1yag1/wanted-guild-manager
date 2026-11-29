@@ -5,7 +5,7 @@ from pathlib import Path
 from invoke.context import Context
 from invoke.tasks import task
 
-from tasks.config import CONFIG_FILE, DropletConfig, Environment
+from tasks.config import CONFIG_FILE, ROOT, DropletConfig, Environment
 from tasks.discord import (
     API_URL,
     DiscordRest,
@@ -133,3 +133,43 @@ def status_task(
         return
     rest = DiscordRest(discord.bot_token, api_url)
     say(endpoint_report(rest, interactions_url(config, env, ip)))
+
+
+@task(
+    name="smoke",
+    help={k: v for k, v in HELP.items() if k != "ssh"}
+    | {
+        "npm": "Path to npm.",
+        "install": "Install Playwright's browser first (CI).",
+    },
+)
+@friendly_errors
+def smoke_task(
+    c: Context,
+    env: str = "staging",
+    npm: str = "npm",
+    install: bool = False,
+    config_file: str = str(CONFIG_FILE),
+    inventory: str = str(INVENTORY),
+) -> None:
+    """Run the Playwright tests against an environment's live site (its /demo)."""
+    config = DropletConfig.load(Path(config_file))
+    site = f"https://{config.environment(env).hostname(read_ip(Path(inventory)))}"
+    web = str(ROOT / "web")
+    shell = Shell(c, {"WGM_SITE": site})
+    if install:
+        shell.run(
+            [
+                npm,
+                "--prefix",
+                web,
+                "exec",
+                "--",
+                "playwright",
+                "install",
+                "--with-deps",
+                "chromium",
+            ]
+        )
+    say(f"Smoke testing {site}...")
+    shell.run([npm, "--prefix", web, "run", "smoke"], capture=False)
