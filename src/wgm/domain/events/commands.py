@@ -19,6 +19,7 @@ from wgm.domain.discord.options import (
 )
 from wgm.domain.discord.permissions import ADMIN_ROLE
 from wgm.domain.discord.schemas import InteractionResponse
+from wgm.domain.events.cancel_all import SUBCOMMAND as CANCEL_ALL
 from wgm.domain.events.classes import WEAPONS
 from wgm.domain.events.posts import update_post
 from wgm.domain.events.roster import (
@@ -516,6 +517,7 @@ SUBCOMMANDS = (
         [EVENT_OPTION],
         suggest=suggest,
     ),
+    CANCEL_ALL,
     Subcommand(
         ("event", "delete"),
         "Delete an event and its post (the data is kept)",

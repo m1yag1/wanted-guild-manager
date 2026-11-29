@@ -46,6 +46,12 @@ class CommandContext:
     now: datetime
     plugins: "Plugins"
     _groups: dict[type[Any], Any] = field(factory=dict, init=False, eq=False)
+    later: list[Callable[[], Awaitable[None]]] = field(
+        factory=list, init=False, eq=False
+    )
+    """Async functions to run after answering, such as editing many posts slowly
+    (pass `functools.partial`, not a lambda). They can't use `session`, which
+    closes with the request."""
 
     def services[G](self, group: Callable[[AsyncSession], G]) -> G:
         """A plugin's group of services on this interaction's session.

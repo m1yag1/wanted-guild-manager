@@ -24,6 +24,7 @@ def test_wgm_groups_event_subcommands() -> None:
         "create",
         "edit",
         "cancel",
+        "cancel-all",
         "delete",
         "add",
         "remove",

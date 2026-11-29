@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 
 from litestar import Controller, Response, post
-from litestar.background_tasks import BackgroundTask
+from litestar.background_tasks import BackgroundTask, BackgroundTasks
 from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.params import JSONBody
@@ -76,4 +76,10 @@ class DiscordController(Controller):
         )
         if data.type is InteractionType.APPLICATION_COMMAND_AUTOCOMPLETE:
             return Response(await suggest(ctx))
-        return Response(await press_button(ctx))
+        answer = await press_button(ctx)
+        return Response(
+            answer,
+            background=BackgroundTasks([BackgroundTask(work) for work in ctx.later])
+            if ctx.later
+            else None,
+        )

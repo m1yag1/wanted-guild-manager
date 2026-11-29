@@ -4,6 +4,8 @@ from collections.abc import Mapping
 
 from wgm.domain.discord.context import ButtonHandler, CommandContext, Subcommand
 from wgm.domain.events.buttons import REASON, press, submit_reason
+from wgm.domain.events.cancel_all import PREFIX as CANCEL_ALL
+from wgm.domain.events.cancel_all import press as press_cancel_all
 from wgm.domain.events.class_picker import PREFIX as CLASS
 from wgm.domain.events.class_picker import pick_class
 from wgm.domain.events.closing import close_job
@@ -41,8 +43,13 @@ class EventPlugin:
         return DEV_SUBCOMMANDS
 
     def buttons(self) -> Mapping[str, ButtonHandler]:
-        """The sign-up buttons, the Not attending form, and the class dropdown."""
-        return {"signup": press, REASON: submit_reason, CLASS: pick_class}
+        """Sign-up buttons, the Not attending form, the class dropdown, cancel-all."""
+        return {
+            "signup": press,
+            REASON: submit_reason,
+            CLASS: pick_class,
+            CANCEL_ALL: press_cancel_all,
+        }
 
     def jobs(self, config: PluginConfig) -> tuple[Job, ...]:
         """Lock posts as their sign-ups close."""
