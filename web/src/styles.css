@@ -340,6 +340,12 @@ button {
   font-weight: 600;
   font-size: 20px;
 }
+.static-number {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--primary);
+}
 .name-input {
   min-width: 0;
   width: 100%;

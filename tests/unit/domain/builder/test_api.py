@@ -310,7 +310,7 @@ async def test_publish_posts_then_updates_the_same_message(
     assert post.body["allowed_mentions"] == {"parse": []}
     text = post_text(post.body["components"])
     assert "## 🦈 Shivers · Siege night" in text
-    assert "### Mako (2/6)" in text
+    assert "### 1. Mako (2/6)" in text
     assert "🛡️ **Crusader** · Aegis" in text
     assert "🗡️ **DPS** · Ghost (tentative)" in text
     assert "-# Missing: Healer, 3 DPS" in text

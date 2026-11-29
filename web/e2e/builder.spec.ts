@@ -61,6 +61,7 @@ test.describe("moving members by tapping", () => {
 
     await expect(admin.sees(theChoices)).toHaveCount(2);
     await expect(admin.sees(theChoices).first()).toHaveAccessibleName("Move to Tiger");
+    await expect(admin.sees(theChoices).first()).toContainText("3. Tiger");
     await expect(admin.sees(theChoices).first()).toContainText("Needs Tank");
   });
 
