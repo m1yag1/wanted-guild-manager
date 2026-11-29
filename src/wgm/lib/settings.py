@@ -79,6 +79,8 @@ class Settings:
     """Plugins to turn on (ADR 0013), from WGM_PLUGINS such as `event,dev`."""
     dev_mode: bool = False
     """Add the plugins' commands for trying things by hand. Staging only."""
+    smoke_secret: str = ""
+    """In dev mode, lets smoke tests get a builder link (WGM_SMOKE_SECRET)."""
     public_url: str = ""
     """Where people reach this app, such as https://wgm.example.com. Links to the
     builder page start with it."""
@@ -114,6 +116,7 @@ class Settings:
             timezone=env.get("WGM_TIMEZONE", "").strip() or DEFAULT_TIMEZONE,
             plugins=_names(env.get("WGM_PLUGINS", "")) or DEFAULT_PLUGINS,
             dev_mode=env.get("WGM_DEV_MODE", "").strip().lower() in TRUE,
+            smoke_secret=env.get("WGM_SMOKE_SECRET", "").strip(),
             public_url=env.get("WGM_PUBLIC_URL", "").strip().rstrip("/"),
             web_dir=Path(env.get("WGM_WEB_DIR", "").strip() or DEFAULT_WEB_DIR),
             environ={k: v for k, v in env.items() if k.startswith("WGM_")},
