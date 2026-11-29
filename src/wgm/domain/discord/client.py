@@ -1,7 +1,8 @@
 """The Discord REST calls the server makes while answering commands."""
 
+import asyncio
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import httpx
@@ -32,6 +33,18 @@ def _message(components: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+TOO_MANY_REQUESTS = 429
+RATE_LIMIT_TRIES = 5
+
+
+def _retry_after(response: httpx.Response) -> float:
+    """Seconds to wait from a 429: the JSON body's retry_after, else the header."""
+    try:
+        return float(response.json()["retry_after"])
+    except (ValueError, KeyError, TypeError):
+        return float(response.headers.get("Retry-After", "1"))
+
+
 @frozen
 class DiscordClient:
     """Async calls to Discord's REST API as the bot.
@@ -45,20 +58,27 @@ class DiscordClient:
     api_url: str
     http: httpx.AsyncClient
     clock: Callable[[], float] = time.monotonic
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
+    """How to wait out a rate limit. Tests pass one that doesn't really wait."""
     _role_names: dict[str, tuple[float, dict[str, str]]] = field(
         factory=dict, init=False
     )
 
     async def _call(self, method: str, path: str, body: Any = None) -> Any:
-        response = await self.http.request(
-            method,
-            f"{self.api_url}{path}",
-            json=body,
-            headers={
-                "Authorization": f"Bot {self.bot_token}",
-                "User-Agent": USER_AGENT,
-            },
-        )
+        for _ in range(RATE_LIMIT_TRIES):
+            response = await self.http.request(
+                method,
+                f"{self.api_url}{path}",
+                json=body,
+                headers={
+                    "Authorization": f"Bot {self.bot_token}",
+                    "User-Agent": USER_AGENT,
+                },
+            )
+            if response.status_code != TOO_MANY_REQUESTS:
+                break
+            # Discord says how long to wait, such as 13 post edits in a row.
+            await self.sleep(_retry_after(response))
         if response.is_error:
             raise DiscordApiError(response.status_code, response.text)
         return response.json() if response.content else None

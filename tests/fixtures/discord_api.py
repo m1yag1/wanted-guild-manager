@@ -30,7 +30,8 @@ class FakeDiscordApi:
 
     url: str = ""
     requests: list[Request] = field(factory=list)
-    responses: dict[str, tuple[int, Any]] = field(factory=dict)
+    responses: dict[str, Any] = field(factory=dict)
+    """(status, body), or a list of them to answer calls in turn."""
 
 
 @pytest.fixture
@@ -53,7 +54,10 @@ def discord_api() -> Iterator[FakeDiscordApi]:
             default = (200, body or {})
             if self.command == "POST" and self.path.endswith("/messages"):
                 default = (200, {"id": "5550001"})
-            status, reply = api.responses.get(f"{self.command} {self.path}", default)
+            answer = api.responses.get(f"{self.command} {self.path}", default)
+            if isinstance(answer, list):  # a sequence: one per call, the last repeats
+                answer = answer.pop(0) if len(answer) > 1 else answer[0]
+            status, reply = answer
             payload = json.dumps(reply).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
