@@ -62,6 +62,20 @@ PRESETS = {
 }
 
 
+def made_by(ctx: CommandContext, now: datetime) -> str:
+    """Who seeded it and when, so test events can be told apart: "Mike 13:25".
+
+    The server nickname is used if there is one; the smoke tests' bot is "smoke".
+    """
+    member = ctx.interaction.member
+    who = (
+        (member.nick or member.user.global_name or member.user.username)
+        if member
+        else ""
+    ) or "someone"
+    return f"{who} {now.astimezone(ctx.settings.timezone):%H:%M}"
+
+
 def test_event(
     preset: Preset,
     ctx: CommandContext,
@@ -71,12 +85,13 @@ def test_event(
 ) -> Event:
     """A test event for a preset, starting relative to `now`.
 
-    Its type is Test, so the post reads like "[Test] Busy roster".
+    Its type is Test and its title says who made it and when, so the post
+    reads like "[Test] Busy roster · Mike 13:25".
     """
     starts_at = now + preset.starts_in
     event = Event(
         guild_id=ctx.guild_id,
-        title=preset.title,
+        title=f"{preset.title} · {made_by(ctx, now)}",
         event_type=event_type,
         description=preset.description,
         shark_fact=fact,
