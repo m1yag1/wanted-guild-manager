@@ -81,3 +81,8 @@ jobs:
 
       - name: Check it's up
         run: uv run inv status
+
+      # Playwright against the live site: health, caching, the closed API and
+      # the whole builder suite on /demo, on a phone and a desktop.
+      - name: Smoke test the live site
+        run: uv run inv smoke --install
