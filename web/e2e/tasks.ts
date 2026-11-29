@@ -167,8 +167,16 @@ export const fingerDrag = (name: string, from: Place) => ({
         end = await reachable();
       }
       if (!end) throw new Error("The page never scrolled the target into reach");
-      await slide(at, end);
-      await touch("touchEnd", end.x, end.y);
+      at = await slide(at, end);
+      // The page may still be scrolling: follow the target until it stays put,
+      // as a person's finger would, then let go.
+      for (let tries = 0; tries < 10; tries++) {
+        await page.waitForTimeout(150);
+        const now = await centre(dropZone);
+        if (Math.abs(now.x - at.x) < 4 && Math.abs(now.y - at.y) < 4) break;
+        at = await slide(at, now);
+      }
+      await touch("touchEnd", at.x, at.y);
     },
 });
 

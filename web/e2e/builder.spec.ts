@@ -180,12 +180,16 @@ test.describe("dragging with a finger", () => {
   });
 
   test("press, hold and slide moves a member out of the tray", async ({ admin }) => {
-    await admin.attemptsTo(fingerDrag("Elowen", theTray).onto(theShiver("Hammerhead")));
-
-    await expect(admin.sees(theMessage)).toContainText("This shiver is full (6/6)");
     await admin.attemptsTo(fingerDrag("Elowen", theTray).onto(theShiver("Mako")));
 
     await expect(admin.sees(theMember("Elowen", theShiver("Mako")))).toBeVisible();
+  });
+
+  test("sliding a tray member onto a full shiver is refused", async ({ admin }) => {
+    await admin.attemptsTo(fingerDrag("Elowen", theTray).onto(theShiver("Hammerhead")));
+
+    await expect(admin.sees(theMessage)).toContainText("This shiver is full (6/6)");
+    await expect(admin.sees(theMember("Elowen", theTray))).toBeVisible();
   });
 
   test("a quick tap opens the menu instead of dragging", async ({ admin }) => {
