@@ -64,3 +64,44 @@ test("the board is closed to anyone not signed in", async ({ admin }) => {
   expect(badLink.status()).toBe(401);
   expect((await badLink.json()).detail).toContain("isn't valid");
 });
+
+test.describe("signed in with a smoke link", () => {
+  const secret = process.env["WGM_SMOKE_SECRET"] ?? "";
+  test.skip(!secret, "set WGM_SMOKE_SECRET to sign in on a dev-mode server");
+  // Each run seeds a test event in the test server: one browser is enough.
+  test.skip(({ isMobile }) => isMobile, "runs once, on the desktop project");
+
+  test("an admin's link opens the event's board, which saves", async ({ admin }) => {
+    const made = await admin.sees(
+      theResponseTo("POST", "/api/dev/builder-link", {}, { Authorization: `Bearer ${secret}` }),
+    );
+    expect(made.status(), await made.text()).toBe(201);
+    const { url, eventId } = await made.json();
+    const token = String(url).split("#t=")[1];
+
+    const signIn = await admin.sees(
+      theResponseTo("POST", "/api/session", { token }, { "X-WGM": "1" }),
+    );
+    expect(signIn.status()).toBe(204);
+    const board = await (await admin.sees(theResponseTo("GET", "/api/board"))).json();
+    expect(board.event.id).toBe(eventId);
+    expect(board.event.title).toBe("Busy roster");
+    const placeable = board.members.slice(0, 2).map((m: { userId: string }) => m.userId);
+
+    const saved = await admin.request.put(`${site}/api/board`, {
+      data: {
+        statics: [{ id: "smoke", name: "Smoke", memberIds: placeable }],
+        version: board.version,
+      },
+      headers: { "X-WGM": "1" },
+    });
+    expect(saved.status(), await saved.text()).toBe(200);
+    expect((await saved.json()).statics[0].memberIds).toEqual(placeable);
+
+    const again = await admin.request.put(`${site}/api/board`, {
+      data: { statics: [], version: board.version },
+      headers: { "X-WGM": "1" },
+    });
+    expect(again.status()).toBe(409); // a stale copy can't overwrite
+  });
+});

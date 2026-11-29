@@ -132,3 +132,14 @@ async def test_a_missing_address_is_reported(client: AsyncTestClient[Litestar]) 
     assert response.status_code == 400
     assert "No link:" in response.json()["detail"]
     assert "WGM_PUBLIC_URL" in response.json()["detail"]
+
+
+@pytest.mark.anyio
+async def test_the_event_channel_must_be_set(
+    app: Litestar, db_config: SQLAlchemyAsyncConfig
+) -> None:
+    async with AsyncTestClient(app) as client:  # no event channel set
+        response = await client.post("/api/dev/builder-link", headers=BEARER)
+
+    assert response.status_code == 400
+    assert "/wgm event channel" in response.json()["detail"]

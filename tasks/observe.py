@@ -141,6 +141,7 @@ def status_task(
     | {
         "npm": "Path to npm.",
         "install": "Install Playwright's browser first (CI).",
+        "secrets": "Secrets file with WGM_SMOKE_SECRET (default .env.<env>).",
     },
 )
 @friendly_errors
@@ -151,12 +152,17 @@ def smoke_task(
     install: bool = False,
     config_file: str = str(CONFIG_FILE),
     inventory: str = str(INVENTORY),
+    secrets: str = "",
 ) -> None:
-    """Run the Playwright tests against an environment's live site (its /demo)."""
+    """Run the Playwright tests against an environment's live site (its /demo).
+
+    With WGM_SMOKE_SECRET in the secrets file, they also sign in (dev mode only).
+    """
     config = DropletConfig.load(Path(config_file))
     site = f"https://{config.environment(env).hostname(read_ip(Path(inventory)))}"
     web = str(ROOT / "web")
-    shell = Shell(c, {"WGM_SITE": site})
+    secret = load_settings(environ={}, env_file=secrets_file(env, secrets)).smoke_secret
+    shell = Shell(c, {"WGM_SITE": site, "WGM_SMOKE_SECRET": secret})
     if install:
         shell.run(
             [
