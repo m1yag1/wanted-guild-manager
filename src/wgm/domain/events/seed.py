@@ -63,7 +63,7 @@ PRESETS = {
 
 
 def made_by(ctx: CommandContext, now: datetime) -> str:
-    """Who seeded it and when, so test events can be told apart: "Mike 13:25".
+    """Who seeded it and when, so test events can be told apart: "Dana 13:25".
 
     The server nickname is used if there is one; the smoke tests' bot is "smoke".
     """
@@ -86,7 +86,7 @@ def test_event(
     """A test event for a preset, starting relative to `now`.
 
     Its type is Test and its title says who made it and when, so the post
-    reads like "[Test] Busy roster · Mike 13:25".
+    reads like "[Test] Busy roster · Dana 13:25".
     """
     starts_at = now + preset.starts_in
     event = Event(

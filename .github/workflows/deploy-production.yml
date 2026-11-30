@@ -2,7 +2,7 @@ name: Deploy production
 
 # Deploys a release tag (ADR 0019). `inv release.tag` pushes the tag once the
 # chore(release) pull request is merged. The commit must already have passed
-# the staging deploy and smoke tests, and Mike approves the production
+# the staging deploy and smoke tests, and the owner approves the production
 # environment before anything changes.
 on:
   push:
