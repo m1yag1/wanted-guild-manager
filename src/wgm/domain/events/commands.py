@@ -27,7 +27,6 @@ from wgm.domain.events.roster import (
     CHOICES,
     closing_line,
     heading,
-    is_closed,
     post_components,
     reasons,
     tally,
@@ -381,7 +380,9 @@ async def _add(ctx: CommandContext, values: dict[str, Any]) -> InteractionRespon
     event = await services(ctx).events.set_answer(event, answer, ctx.now)
     problem = await update_post(ctx, event)
     await services(ctx).events.update(event)
-    notes = [n for n in (class_name, "late" if is_closed(event, ctx.now) else "") if n]
+    signup = services(ctx).events.signup(event, user_id)
+    late = signup is not None and signup.late
+    notes = [n for n in (class_name, "late" if late else "") if n]
     note = f" ({', '.join(notes)})" if notes else ""
     return private_reply(
         f"Put **{name}** down as {BUTTON_LABELS[choice_id]}{note} for "

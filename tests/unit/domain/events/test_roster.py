@@ -60,8 +60,8 @@ def test_roster_groups_by_role() -> None:
 
     assert attending == [
         "### Attending (3)",
-        "💚 **Healers (2)**\nMira, Rook",
-        "🛡️ **Tanks (1)**\nKael",
+        "💚 **Healers (2)**\nMira (class?), Rook (class?)",
+        "🛡️ **Tanks (1)**\nKael (class?)",
         "🗡️ **DPS (0)**\n-",
     ]
     assert others == ("❔ **Tentative (1)**: Ash\n🚫 **Not attending (1)**: Vex")
@@ -151,9 +151,23 @@ def test_reasons_list_who_is_not_attending_and_why() -> None:
 
 def test_late_changes_are_marked() -> None:
     event = _event()
+    event.signups[0].class_name = "Crusader"
     event.signups[0].late = True
+    event.signups[1].late = True
 
-    assert "🛡️ **Tanks (1)**\nKael (late)" in roster_blocks(event)[0]
+    attending, _ = roster_blocks(event)
+
+    assert "🛡️ **Tanks (1)**\nKael (Crusader, late)" in attending
+    assert "💚 **Healers (2)**\nMira (class?, late), Rook (class?)" in attending
+
+
+def test_only_members_down_with_a_role_are_missing_a_class() -> None:
+    event = _event()
+    event.signups[3].late = True
+
+    _, others = roster_blocks(event)
+
+    assert others == ("❔ **Tentative (1)**: Ash (late)\n🚫 **Not attending (1)**: Vex")
 
 
 def test_the_second_line_is_the_description_or_a_shark_fact() -> None:

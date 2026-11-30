@@ -83,10 +83,13 @@ def heading(event: Event) -> str:
 
 
 def _name(signup: Signup) -> str:
-    """Kael, Kael (Crusader), Kael (late) or Kael (Crusader, late)."""
-    notes = [
-        note for note in (signup.class_name, "late" if signup.late else "") if note
-    ]
+    """Kael, Kael (Crusader), Kael (late) or Kael (Crusader, late).
+
+    Attending members who haven't picked a class yet show as Kael (class?).
+    """
+    attending = signup.status is SignupStatus.ATTENDING and signup.role is not None
+    class_note = signup.class_name or ("class?" if attending else "")
+    notes = [note for note in (class_note, "late" if signup.late else "") if note]
     return signup.character_name + (f" ({', '.join(notes)})" if notes else "")
 
 

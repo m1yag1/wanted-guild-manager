@@ -141,7 +141,7 @@ class Signup(UUIDAuditBase):
     role: Mapped[str | None] = mapped_column(String(16), default=None)
     """Tank, Healer or DPS. Empty for members who are not attending."""
     class_name: Mapped[str | None] = mapped_column(String(32), default=None)
-    """The class they're bringing, such as Crusader, once they confirm it."""
+    """The class they're bringing, such as Crusader, once picked or remembered."""
     reason: Mapped[str | None] = mapped_column(String(200), default=None)
     """Why they can't come, if they said. Only admins see it."""
     changed_by: Mapped[str | None] = mapped_column(String(32), default=None)
