@@ -2,8 +2,8 @@
 
 `inv release.start` bumps the version, writes CHANGELOG.md and opens a
 `chore(release): vX.Y.Z` pull request from a `release/vX.Y.Z` branch. Merging it
-deploys staging as usual; once that passes, Deploy staging hands the commit to
-Deploy production, which tags it and deploys it.
+deploys staging as usual; once that passes, Deploy staging tags the commit and
+starts Deploy production on the tag.
 """
 
 from collections.abc import Callable
