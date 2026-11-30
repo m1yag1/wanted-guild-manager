@@ -65,7 +65,30 @@ class Feedback(UUIDAuditBase):
     done_by: Mapped[str | None] = mapped_column(String(32), default=None)
     """Discord user ID of the admin who marked it done."""
 
+    replies: Mapped[list["FeedbackReply"]] = relationship(
+        back_populates="feedback",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        order_by="FeedbackReply.created_at",
+    )
+
     @property
     def anonymous(self) -> bool:
         """Whether the sender chose not to be named."""
         return self.author_id is None
+
+
+class FeedbackReply(UUIDAuditBase):
+    """An admin's answer to feedback. Its sender sees it in their list."""
+
+    __tablename__ = "feedback_reply"
+
+    feedback_id: Mapped[UUID] = mapped_column(
+        ForeignKey("feedback.id", ondelete="CASCADE"), index=True
+    )
+    feedback: Mapped[Feedback] = relationship(back_populates="replies")
+    text: Mapped[str] = mapped_column(String(TEXT_LENGTH))
+    by: Mapped[str] = mapped_column(String(32))
+    """Discord user ID of the admin who replied."""
+    by_name: Mapped[str] = mapped_column(String(64))
+    """The admin's server nickname when they replied."""

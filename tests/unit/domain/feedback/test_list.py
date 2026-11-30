@@ -71,7 +71,7 @@ async def test_members_see_only_their_own_feedback(
 
     assert _content(mine).startswith("**Your feedback** (open, 2) · page 1 of 1\n\n")
     assert "**#4** · wgm-feature · Kael · <t:" in _content(mine)
-    assert "> " + "x" * 149 + "…" in _content(mine)
+    assert "> " + "x" * 119 + "…" in _content(mine)
     assert "**#1** · Guild · Kael" in _content(mine)
     assert "Vex" not in _content(mine)
     assert "Secret" not in _content(mine)
@@ -143,20 +143,21 @@ async def test_long_lists_page_with_newer_and_older(
     wgm_button: MakeButton,
     settings: Settings,
 ) -> None:
-    await _send(settings, *[("Guild", f"Idea {n}", KAEL) for n in range(1, 13)])
+    await _send(settings, *[("Guild", f"Idea {n}", KAEL) for n in range(1, 8)])
 
     first = await interact(wgm_command("feedback list", **ADMIN))
     newer, older = _buttons(first)
     second = await interact(_as_admin(wgm_button(older["custom_id"])))
     back = await interact(_as_admin(wgm_button(_buttons(second)[0]["custom_id"])))
 
-    assert _content(first).startswith("**Feedback** (open, 12) · page 1 of 2")
-    assert "**#12**" in _content(first)
-    assert "**#2**" not in _content(first).replace("**#12**", "")
+    assert _content(first).startswith("**Feedback** (open, 7) · page 1 of 2")
+    assert "**#7**" in _content(first)
+    assert "**#3**" in _content(first)
+    assert "**#2**" not in _content(first)
     assert newer["disabled"]
     assert not older["disabled"]
     assert second["type"] == 7
-    assert _content(second).startswith("**Feedback** (open, 12) · page 2 of 2")
+    assert _content(second).startswith("**Feedback** (open, 7) · page 2 of 2")
     assert "**#2**" in _content(second)
     assert _buttons(second)[1]["disabled"]
     assert _content(back) == _content(first)
@@ -169,13 +170,13 @@ async def test_a_page_that_no_longer_exists_shows_the_last_one(
     wgm_button: MakeButton,
     settings: Settings,
 ) -> None:
-    await _send(settings, *[("Guild", f"Idea {n}", KAEL) for n in range(1, 12)])
+    await _send(settings, *[("Guild", f"Idea {n}", KAEL) for n in range(1, 7)])
     first = await interact(wgm_command("feedback list"))
     await interact(wgm_command("feedback done", number=1, **ADMIN))
 
     older = await interact(wgm_button(_buttons(first)[1]["custom_id"]))
 
-    assert _content(older).startswith("**Your feedback** (open, 10) · page 1 of 1")
+    assert _content(older).startswith("**Your feedback** (open, 5) · page 1 of 1")
     assert not older["data"]["components"]
 
 
@@ -186,7 +187,7 @@ async def test_everyone_s_pages_need_the_admin_role(
     wgm_button: MakeButton,
     settings: Settings,
 ) -> None:
-    await _send(settings, *[("Guild", f"Idea {n}", VEX) for n in range(1, 12)])
+    await _send(settings, *[("Guild", f"Idea {n}", VEX) for n in range(1, 7)])
     first = await interact(wgm_command("feedback list", **ADMIN))
 
     pressed = await interact(wgm_button(_buttons(first)[1]["custom_id"]))
@@ -216,11 +217,11 @@ async def test_a_type_filter_survives_paging(
     wgm_button: MakeButton,
     settings: Settings,
 ) -> None:
-    await _send(settings, *[("wgm-bug", f"Bug {n}", KAEL) for n in range(1, 12)])
+    await _send(settings, *[("wgm-bug", f"Bug {n}", KAEL) for n in range(1, 7)])
     await _send(settings, ("Guild", "Not a bug", KAEL))
     first = await interact(wgm_command("feedback list", type="wgm-bug", show="all"))
 
     second = await interact(wgm_button(_buttons(first)[1]["custom_id"]))
 
-    assert _content(second).startswith("**Your feedback** (all, 11) · page 2 of 2")
+    assert _content(second).startswith("**Your feedback** (all, 6) · page 2 of 2")
     assert "Not a bug" not in _content(second)

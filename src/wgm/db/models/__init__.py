@@ -10,7 +10,7 @@ from wgm.db.models.event import (
     SignupChange,
     SignupStatus,
 )
-from wgm.db.models.feedback import Feedback, FeedbackType
+from wgm.db.models.feedback import Feedback, FeedbackReply, FeedbackType
 from wgm.db.models.guild import (
     DEFAULT_CLOSE_MINUTES,
     GuildSettings,
@@ -31,6 +31,7 @@ __all__ = [
     "Event",
     "EventType",
     "Feedback",
+    "FeedbackReply",
     "FeedbackType",
     "MemberClass",
     "STATIC_SIZE",
