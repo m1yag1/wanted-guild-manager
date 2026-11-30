@@ -55,13 +55,18 @@ Fill in (names only here; never commit the file):
 ## 5. Droplet and first deploy
 
 ```bash
-uv run inv droplet.up                 # create and provision; prints the URL
+uv run inv droplet.up                 # create, attach a Reserved IP, provision; prints the URL
 uv run inv deploy                     # build, deploy, set the Discord endpoint
 uv run inv discord.register-commands
 uv run inv status                     # service, version, /ping, certificate, endpoint
 ```
 
 Put the printed URL in `WGM_PUBLIC_URL` and deploy again.
+
+The droplet gets a DigitalOcean Reserved IP, so the URL stays the same when
+the droplet is rebuilt. `inv droplet.down` keeps the Reserved IP (it costs
+money while unattached) and the next `inv droplet.up` reattaches it;
+`inv droplet.down --release-ip` deletes it too.
 
 ## 6. Test server
 
@@ -112,5 +117,5 @@ create environments or write secrets.
 
 Run the `STAGING_ENV` command again whenever `.env.staging` changes (for
 example a new `WGM_SMOKE_SECRET`). Otherwise the next CI deploy installs the
-old values. After a new droplet, set `STAGING_IP` and `STAGING_KNOWN_HOSTS`
-again.
+old values. After a new droplet, set `STAGING_KNOWN_HOSTS` again (new host
+key); `STAGING_IP` only changes if the Reserved IP was released.

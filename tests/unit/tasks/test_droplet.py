@@ -33,12 +33,25 @@ DROPLET = Droplet(id="101", name="wgm", ip=IP)
 LIST = "droplet list"
 KEYS = "ssh-key list"
 CREATE = "droplet create"
+RESERVED = "198.51.100.9"
+RESERVED_DROPLET = Droplet(id="101", name="wgm", ip=RESERVED, reserved=True)
 
 
-def _doctl(fake_command: MakeFakeCommand, droplets: list[object]) -> FakeCommand:
+def _reserved(droplet_id: int | None = 101) -> dict[str, object]:
+    return {"ip": RESERVED, "droplet": {"id": droplet_id} if droplet_id else None}
+
+
+def _doctl(
+    fake_command: MakeFakeCommand,
+    droplets: list[object],
+    reserved: list[object] | None = None,
+) -> FakeCommand:
     return fake_command(
         "doctl",
         [
+            ("reserved-ip list", {"stdout": json.dumps(reserved or [])}),
+            ("reserved-ip create", {"stdout": json.dumps([_reserved()])}),
+            ("reserved-ip", {}),
             (LIST, {"stdout": json.dumps(droplets)}),
             (
                 KEYS,
@@ -193,11 +206,81 @@ def test_up_creates_and_provisions_as_root(
         echo,
     )
 
-    assert read_ip(inventory) == IP
+    assert read_ip(inventory) == RESERVED
+    assert ["compute", "reserved-ip", "create", "--droplet-id", "101"] in [
+        args[:5] for args in doctl.args()
+    ]
     args = playbook.args()[0]
     assert args[args.index("--user") + 1] == "root"
     assert args[-1].endswith("provision.yaml")
-    assert messages[-2] == "staging: https://staging.203-0-113-7.sslip.io"
+    assert messages[-2] == "staging: https://staging.198-51-100-9.sslip.io"
+
+
+def test_finds_the_reserved_ip_of_the_droplet(
+    fake_command: MakeFakeCommand, config: DropletConfig
+) -> None:
+    doctl = _doctl(fake_command, [DROPLET_API], [_reserved(7), _reserved()])
+
+    assert Doctl(Shell(Context()), str(doctl.path)).find(config) == RESERVED_DROPLET
+
+
+def test_up_attaches_a_reserved_ip_to_an_existing_droplet(
+    fake_command: MakeFakeCommand, config: DropletConfig, written_inventory: Path
+) -> None:
+    doctl = _doctl(fake_command, [DROPLET_API])
+    playbook = fake_command("ansible-playbook")
+    messages, echo = _messages()
+
+    up(
+        Doctl(Shell(Context()), str(doctl.path)),
+        Ansible(Shell(Context()), config, written_inventory, str(playbook.path)),
+        _ssh(fake_command),
+        config,
+        echo,
+    )
+
+    assert messages[1] == f"Attached Reserved IP {RESERVED}."
+    assert read_ip(written_inventory) == RESERVED
+
+
+def test_up_keeps_an_attached_reserved_ip(
+    fake_command: MakeFakeCommand, config: DropletConfig, inventory: Path
+) -> None:
+    doctl = _doctl(fake_command, [DROPLET_API], [_reserved()])
+    playbook = fake_command("ansible-playbook")
+
+    up(
+        Doctl(Shell(Context()), str(doctl.path)),
+        Ansible(Shell(Context()), config, inventory, str(playbook.path)),
+        _ssh(fake_command),
+        config,
+        print,
+    )
+
+    assert not any("create" in args for args in doctl.args())
+    assert read_ip(inventory) == RESERVED
+
+
+def test_a_rebuilt_droplet_gets_its_old_reserved_ip_back(
+    fake_command: MakeFakeCommand, config: DropletConfig, inventory: Path
+) -> None:
+    write_inventory(RESERVED_DROPLET, inventory)
+    doctl = _doctl(fake_command, [], [_reserved(None)])
+    playbook = fake_command("ansible-playbook")
+
+    up(
+        Doctl(Shell(Context()), str(doctl.path)),
+        Ansible(Shell(Context()), config, inventory, str(playbook.path)),
+        _ssh(fake_command),
+        config,
+        print,
+    )
+
+    assert ["compute", "reserved-ip-action", "assign", RESERVED, "101"] in (
+        doctl.args()
+    )
+    assert not any("reserved-ip" in a and "create" in a for a in doctl.args())
+    assert read_ip(inventory) == RESERVED
 
 
 def test_up_reprovisions_an_existing_droplet_as_deploy(
@@ -323,6 +406,47 @@ def test_down_deletes_and_forgets_the_host(
     assert messages == [f"Deleted droplet wgm ({IP})."]
 
 
+def test_down_keeps_the_reserved_ip_and_inventory(
+    fake_command: MakeFakeCommand, config: DropletConfig, inventory: Path
+) -> None:
+    write_inventory(RESERVED_DROPLET, inventory)
+    doctl = _doctl(fake_command, [DROPLET_API], [_reserved()])
+    messages, echo = _messages()
+
+    down(
+        Doctl(Shell(Context()), str(doctl.path)),
+        config,
+        inventory=inventory,
+        answer="wgm",
+        echo=echo,
+    )
+
+    assert not any("delete" in a and "reserved-ip" in a for a in doctl.args())
+    assert read_ip(inventory) == RESERVED
+    assert "--release-ip" in messages[-1]
+
+
+def test_down_can_release_the_reserved_ip(
+    fake_command: MakeFakeCommand, config: DropletConfig, inventory: Path
+) -> None:
+    write_inventory(RESERVED_DROPLET, inventory)
+    doctl = _doctl(fake_command, [DROPLET_API], [_reserved()])
+    messages, echo = _messages()
+
+    down(
+        Doctl(Shell(Context()), str(doctl.path)),
+        config,
+        inventory=inventory,
+        answer="wgm",
+        echo=echo,
+        release_ip=True,
+    )
+
+    assert doctl.args()[-1] == ["compute", "reserved-ip", "delete", RESERVED, "--force"]
+    assert not inventory.exists()
+    assert messages[-1] == f"Released Reserved IP {RESERVED}."
+
+
 def test_down_without_known_hosts(
     fake_command: MakeFakeCommand, config: DropletConfig, written_inventory: Path
 ) -> None:
@@ -346,7 +470,7 @@ def test_status_lists_links(
     status(Doctl(Shell(Context()), str(doctl.path)), config, echo)
 
     assert messages == [
-        f"wgm (101) at {IP}",
+        f"wgm (101) at {IP} (droplet IP, not reserved)",
         "  staging: https://staging.203-0-113-7.sslip.io",
         "  production: https://203-0-113-7.sslip.io",
     ]

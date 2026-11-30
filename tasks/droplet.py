@@ -5,7 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from attrs import frozen
+from attrs import evolve, frozen
 from invoke.context import Context
 from invoke.tasks import task
 
@@ -25,6 +25,9 @@ class Droplet:
     id: str
     name: str
     ip: str
+    """The address to use: the Reserved IP once one is attached."""
+    reserved: bool = False
+    """Whether `ip` is a Reserved IP, which stays the same across rebuilds."""
 
     @classmethod
     def from_api(cls, data: dict[str, Any]) -> "Droplet":
@@ -53,8 +56,48 @@ class Doctl:
         droplets = self._json("compute", "droplet", "list", "--tag-name", config.tag)
         for data in droplets:
             if data["name"] == config.name:
-                return Droplet.from_api(data)
+                droplet = Droplet.from_api(data)
+                for reserved in self._reserved_ips():
+                    if str((reserved.get("droplet") or {}).get("id")) == droplet.id:
+                        return evolve(droplet, ip=reserved["ip"], reserved=True)
+                return droplet
         return None
+
+    def _reserved_ips(self) -> list[dict[str, Any]]:
+        return list(self._json("compute", "reserved-ip", "list"))
+
+    def reserve(self, droplet: Droplet, remembered: str | None) -> Droplet:
+        """Give the droplet a Reserved IP so its address survives a rebuild.
+
+        Reuses `remembered` (the address from the last inventory) when it is an
+        unattached Reserved IP, so a rebuilt droplet keeps its old address.
+        Otherwise it creates a new one.
+        """
+        free = {
+            reserved["ip"]
+            for reserved in self._reserved_ips()
+            if not reserved.get("droplet")
+        }
+        if remembered is not None and remembered in free:
+            self.shell.run(
+                [
+                    self.executable, "compute", "reserved-ip-action", "assign",
+                    remembered, droplet.id,
+                ]
+            )  # fmt: skip
+            ip = remembered
+        else:
+            created = self._json(
+                "compute", "reserved-ip", "create", "--droplet-id", droplet.id
+            )
+            ip = str(created[0]["ip"])
+        return evolve(droplet, ip=ip, reserved=True)
+
+    def release(self, ip: str) -> None:
+        """Delete a Reserved IP. Unattached ones cost money."""
+        self.shell.run(
+            [self.executable, "compute", "reserved-ip", "delete", ip, "--force"]
+        )
 
     def ssh_key_id(self, name: str) -> str:
         """The DigitalOcean ID of the SSH key with this name.
@@ -180,6 +223,11 @@ def write_inventory(droplet: Droplet, path: Path = INVENTORY) -> None:
     path.write_text(json.dumps(inventory, indent=2) + "\n")
 
 
+def remembered_ip(path: Path = INVENTORY) -> str | None:
+    """The IP in the inventory, or None when there is no inventory."""
+    return read_ip(path) if path.exists() else None
+
+
 def read_ip(path: Path = INVENTORY) -> str:
     """The droplet IP from the inventory.
 
@@ -219,13 +267,17 @@ def up(
 ) -> Droplet:
     """Create the droplet if needed, then provision it."""
     ssh.check_key(config)
+    remembered = remembered_ip(ansible.inventory)
     droplet = doctl.find(config)
     if droplet is None:
         echo(f"Creating droplet {config.name} in {config.region} ({config.size})...")
-        droplet = doctl.create(config)
+        droplet = doctl.reserve(doctl.create(config), remembered)
         user = "root"
     else:
         echo(f"Droplet {droplet.name} already exists at {droplet.ip}.")
+        if not droplet.reserved:
+            droplet = doctl.reserve(droplet, remembered)
+            echo(f"Attached Reserved IP {droplet.ip}.")
         user = ssh.login_user(config, droplet.ip)
     write_inventory(droplet, ansible.inventory)
 
@@ -246,8 +298,13 @@ def down(
     inventory: Path,
     answer: str,
     echo: Echo,
+    release_ip: bool = False,
 ) -> bool:
-    """Delete the droplet if `answer` is its name. Returns True when deleted."""
+    """Delete the droplet if `answer` is its name. Returns True when deleted.
+
+    A Reserved IP is kept, with the inventory, so `up` reuses it, unless
+    `release_ip` is set.
+    """
     droplet = doctl.find(config)
     if droplet is None:
         echo(f"No droplet named {config.name} with tag {config.tag}; nothing to do.")
@@ -256,11 +313,20 @@ def down(
         echo("Cancelled: the name did not match.")
         return False
     doctl.delete(droplet)
-    inventory.unlink(missing_ok=True)
     if config.known_hosts.exists():
         forget = ["ssh-keygen", "-R", droplet.ip, "-f", str(config.known_hosts)]
         doctl.shell.run(forget)
     echo(f"Deleted droplet {droplet.name} ({droplet.ip}).")
+    if droplet.reserved and not release_ip:
+        echo(
+            f"Kept Reserved IP {droplet.ip} for the next `inv droplet.up`. It "
+            "costs money while unattached; `--release-ip` deletes it."
+        )
+        return True
+    if droplet.reserved:
+        doctl.release(droplet.ip)
+        echo(f"Released Reserved IP {droplet.ip}.")
+    inventory.unlink(missing_ok=True)
     return True
 
 
@@ -270,7 +336,8 @@ def status(doctl: Doctl, config: DropletConfig, echo: Echo) -> None:
     if droplet is None:
         echo(f"No droplet named {config.name}. Create it with `inv droplet.up`.")
         return
-    echo(f"{droplet.name} ({droplet.id}) at {droplet.ip}")
+    kind = "Reserved IP" if droplet.reserved else "droplet IP, not reserved"
+    echo(f"{droplet.name} ({droplet.id}) at {droplet.ip} ({kind})")
     for env in config.environments.values():
         echo(f"  {env.name}: https://{env.hostname(droplet.ip)}")
 
@@ -337,12 +404,18 @@ def provision_task(
 
 @task(
     name="down",
-    help=DOCTL | FILES | {"confirm": "The droplet name, to skip the prompt."},
+    help=DOCTL
+    | FILES
+    | {
+        "confirm": "The droplet name, to skip the prompt.",
+        "release_ip": "Also delete the Reserved IP (default: keep it).",
+    },
 )
 @friendly_errors
 def down_task(
     c: Context,
     confirm: str = "",
+    release_ip: bool = False,
     doctl: str = "doctl",
     config_file: str = str(CONFIG_FILE),
     inventory: str = str(INVENTORY),
@@ -356,6 +429,7 @@ def down_task(
         inventory=Path(inventory),
         answer=answer,
         echo=say,
+        release_ip=release_ip,
     )
 
 
