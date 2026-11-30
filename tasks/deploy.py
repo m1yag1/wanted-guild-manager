@@ -83,6 +83,34 @@ def env_file(env: Environment, root: Path = ROOT) -> Path:
     return path
 
 
+class DevToolsError(RuntimeError):
+    """Dev-only settings are on for an environment that doesn't allow them."""
+
+
+def check_dev_tools(env: Environment, secrets: Path) -> None:
+    """Refuse dev mode and the smoke secret outside dev environments.
+
+    Raises:
+        DevToolsError: The secrets file turns on dev-only settings.
+    """
+    if env.dev_tools:
+        return
+    settings = load_settings(environ={}, env_file=secrets)
+    names = [
+        name
+        for name, on in [
+            ("WGM_DEV_MODE", settings.dev_mode),
+            ("WGM_SMOKE_SECRET", bool(settings.smoke_secret)),
+        ]
+        if on
+    ]
+    if names:
+        raise DevToolsError(
+            f"{secrets.name} sets {', '.join(names)}, which only dev environments "
+            f"allow. Remove it before deploying {env.name}."
+        )
+
+
 def deploy_vars(
     config: DropletConfig, env: Environment, ip: str, build: Build, secrets: Path
 ) -> dict[str, Any]:
@@ -141,6 +169,7 @@ def release_task(
     environment = config.environment(env)
     ip = read_ip(Path(inventory))
     secrets_file = Path(secrets) if secrets else env_file(environment)
+    check_dev_tools(environment, secrets_file)
     shell = Shell(c)
     built = build(shell, current_version(shell, git), Path(build_dir), uv, npm)
     say(f"Deploying {built.version} to {env} ({environment.hostname(ip)})...")

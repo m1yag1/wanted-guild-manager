@@ -12,7 +12,7 @@ ssh_key_path = "~/.ssh/wgm_do"   # the matching private key on this machine
 known_hosts = "~/.ssh/wgm_known_hosts"
 # Public keys of other machines that deploy, such as GitHub Actions. Their
 # private keys live only in GitHub's environment secrets.
-extra_keys = ["deploy/keys/ci-staging.pub"]
+extra_keys = ["deploy/keys/ci-staging.pub", "deploy/keys/ci-production.pub"]
 user = "deploy"                  # login user after provisioning (root login is turned off)
 uv_version = "0.13.10"
 python_version = "3.13"
@@ -21,8 +21,9 @@ python_version = "3.13"
 [environments.staging]
 subdomain = "staging"
 port = 8001
+dev_tools = true                 # allows WGM_DEV_MODE and WGM_SMOKE_SECRET
 
-# Production shares the droplet later (ADR 0007). Uncomment to add it.
-# [environments.production]
-# subdomain = ""
-# port = 8002
+# Production shares the droplet (ADR 0007) and gets the bare sslip.io hostname.
+[environments.production]
+subdomain = ""
+port = 8002

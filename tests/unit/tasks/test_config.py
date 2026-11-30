@@ -12,8 +12,13 @@ def test_loads_the_project_settings() -> None:
     assert config.name == "wgm"
     assert config.ssh_key_name == "wgm-do"
     assert not str(config.ssh_key_path).startswith("~")
-    assert set(config.environments) == {"staging"}
-    assert [key.name for key in config.extra_keys] == ["ci-staging.pub"]
+    assert set(config.environments) == {"staging", "production"}
+    assert config.environment("staging").dev_tools
+    assert not config.environment("production").dev_tools
+    assert [key.name for key in config.extra_keys] == [
+        "ci-staging.pub",
+        "ci-production.pub",
+    ]
     assert all(key.read_text().startswith("ssh-ed25519 ") for key in config.extra_keys)
 
 

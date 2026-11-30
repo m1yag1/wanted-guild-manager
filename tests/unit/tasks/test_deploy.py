@@ -4,12 +4,14 @@ from pathlib import Path
 import pytest
 from invoke.context import Context
 
-from tasks.config import ROOT, DropletConfig
+from tasks.config import ROOT, DropletConfig, Environment
 from tasks.deploy import (
     KEEP_RELEASES,
     Build,
+    DevToolsError,
     DirtyTreeError,
     build,
+    check_dev_tools,
     current_version,
     deploy_vars,
     env_file,
@@ -175,3 +177,32 @@ def test_skips_discord_without_a_bot_token(
 
     assert discord_api.requests == []
     assert "Skipped the Discord endpoint" in capsys.readouterr().out
+
+
+PRODUCTION = Environment(name="production", subdomain="", port=8002)
+
+
+@pytest.mark.parametrize("line", ["WGM_DEV_MODE=true", "WGM_SMOKE_SECRET=abc"])
+def test_production_refuses_dev_settings(tmp_path: Path, line: str) -> None:
+    secrets = tmp_path / ".env.production"
+    secrets.write_text(f"WGM_DISCORD_PUBLIC_KEY=abc\n{line}\n")
+
+    with pytest.raises(DevToolsError, match=line.split("=", maxsplit=1)[0]):
+        check_dev_tools(PRODUCTION, secrets)
+
+
+def test_production_without_dev_settings_is_fine(tmp_path: Path) -> None:
+    secrets = tmp_path / ".env.production"
+    secrets.write_text("WGM_DISCORD_PUBLIC_KEY=abc\nWGM_DEV_MODE=false\n")
+
+    check_dev_tools(PRODUCTION, secrets)
+
+
+def test_dev_environments_allow_dev_settings(tmp_path: Path) -> None:
+    secrets = tmp_path / ".env.staging"
+    secrets.write_text("WGM_DEV_MODE=true\nWGM_SMOKE_SECRET=abc\n")
+    staging = Environment(
+        name="staging", subdomain="staging", port=8001, dev_tools=True
+    )
+
+    check_dev_tools(staging, secrets)
