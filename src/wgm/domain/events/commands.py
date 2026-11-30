@@ -200,17 +200,20 @@ EVENT_OPTION = {
 async def suggest(
     ctx: CommandContext, option: str, typed: str
 ) -> list[tuple[str, str]]:
-    """Suggestions for the event, type, class and type name options."""
+    """Suggestions for the event, type, class and type name options.
+
+    Classes are alphabetical and match on name or weapons, since Discord
+    shows only the first 25.
+    """
     if option == "event":
         return await _suggest(ctx, typed, cancelled=False)
     if option in ("type", "name"):
         listed = await services(ctx).types.listed(ctx.guild_id)
         return [(t.name, t.name) for t in listed if _matches(typed, t.name)]
-    return [
-        (f"{name} · {weapons}", name)
-        for name, weapons in WEAPONS.items()
-        if _matches(typed, name)
+    labels = [
+        (f"{name} · {weapons}", name) for name, weapons in sorted(WEAPONS.items())
     ]
+    return [(label, name) for label, name in labels if _matches(typed, label)]
 
 
 async def suggest_any_events(

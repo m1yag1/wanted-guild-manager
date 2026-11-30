@@ -299,3 +299,25 @@ async def test_the_class_option_suggests_classes_with_their_weapons(
     assert events["data"]["choices"] == [
         {"name": "Siege night · Sat Dec 5, 8:00 PM", "value": event_id}
     ]
+
+
+@pytest.mark.anyio
+async def test_class_suggestions_are_alphabetical_and_match_weapons(
+    interact: Interact, wgm_command: MakeCommand, roles: FakeDiscordApi
+) -> None:
+    event_id = await _create(interact, wgm_command, roles)
+
+    async def suggested(typed: str) -> list[str]:
+        payload = json.loads(
+            wgm_command("event add", event=event_id, answer="dps", **{"class": typed})
+        )
+        payload["type"] = 4
+        for option in payload["data"]["options"][0]["options"][0]["options"]:
+            option["focused"] = option["name"] == "class"
+        reply = await interact(json.dumps(payload).encode())
+        return [choice["value"] for choice in reply["data"]["choices"]]
+
+    everything = await suggested("")
+    assert everything == sorted(everything)
+    assert everything[:2] == ["Archon", "Battleweaver"]
+    assert await suggested("staff + dagger") == ["Spellblade"]
