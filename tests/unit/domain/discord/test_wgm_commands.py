@@ -262,3 +262,23 @@ async def test_version_without_a_release_is_unknown(
     reply = await interact(wgm_command("version", in_server=False))
 
     assert _content(reply) == "Wanted Guild Manager unknown"
+
+
+@pytest.mark.anyio
+async def test_help_starts_with_the_version(
+    interact: Interact, wgm_command: MakeCommand, settings: Settings
+) -> None:
+    settings.version_file.write_text("v0.1.0\n")
+
+    reply = await interact(wgm_command("help", in_server=False))
+
+    assert _content(reply).startswith("**Wanted Guild Manager v0.1.0**\n")
+
+
+@pytest.mark.anyio
+async def test_help_without_a_release_has_no_version(
+    interact: Interact, wgm_command: MakeCommand
+) -> None:
+    reply = await interact(wgm_command("help", in_server=False))
+
+    assert _content(reply).startswith("**Wanted Guild Manager**\n")
