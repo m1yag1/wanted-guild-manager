@@ -14,7 +14,7 @@ ACTION_ROW, BUTTON, SECONDARY = 1, 2, 2
 
 
 def uses_statics(event: Event) -> bool:
-    """Events of a type with statics turned off, such as Guild Bosses, have none."""
+    """Events of a type with statics turned off, such as Guild Raid, have none."""
     return event.event_type is None or event.event_type.statics
 
 

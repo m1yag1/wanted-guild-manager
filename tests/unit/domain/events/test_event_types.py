@@ -21,7 +21,7 @@ from wgm.domain.events.services import EventTypeService
 ADMIN = {"roles": (ADMIN_ROLE_ID,)}
 EVENT = {"title": "Rift run", "date": "2099-12-05", "time": "20:00"}
 NOW = datetime(2026, 11, 28, tzinfo=UTC)
-DEFAULTS = "Boonstone, Guild Bosses (no statics), Inter-server, Riftstone, Siege"
+DEFAULTS = "Boonstone, Guild Raid (no statics), Inter-server, Riftstone, Siege"
 
 
 @pytest.fixture(autouse=True)
@@ -191,7 +191,7 @@ async def test_new_servers_copy_which_types_use_statics(
 
     assert statics == {
         "Boonstone": True,
-        "Guild Bosses": False,
+        "Guild Raid": False,
         "Inter-server": True,
         "Riftstone": True,
         "Siege": True,
@@ -207,7 +207,7 @@ async def test_admins_turn_statics_on_and_off(
     )
     on = await interact(
         wgm_command(
-            "event types", action="statics", name="Guild Bosses", on=True, **ADMIN
+            "event types", action="statics", name="Guild Raid", on=True, **ADMIN
         )
     )
     missing = await interact(
@@ -219,11 +219,11 @@ async def test_admins_turn_statics_on_and_off(
 
     assert _content(off) == (
         "Statics are off for **Siege**. Event types now: Boonstone, "
-        "Guild Bosses (no statics), Inter-server, Riftstone, Siege (no statics)"
+        "Guild Raid (no statics), Inter-server, Riftstone, Siege (no statics)"
     )
     assert _content(on) == (
-        "Statics are on for **Guild Bosses**. Event types now: Boonstone, "
-        "Guild Bosses, Inter-server, Riftstone, Siege (no statics)"
+        "Statics are on for **Guild Raid**. Event types now: Boonstone, "
+        "Guild Raid, Inter-server, Riftstone, Siege (no statics)"
     )
     assert _content(missing) == "**Arena** isn't on the list."
     assert _content(no_on) == "Give `on:True` or `on:False` with statics."
