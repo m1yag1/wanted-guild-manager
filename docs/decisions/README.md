@@ -19,3 +19,4 @@
 * [ADR-0017](0017-collect-feedback-in-its-own-plugin.md) - Collect Feedback In Its Own Plugin - proposed
 * [ADR-0018](0018-smoke-test-staging-after-every-deploy.md) - Smoke Test Staging After Every Deploy - proposed
 * [ADR-0019](0019-release-to-production-by-merging-a-release-pull-request.md) - Release To Production By Merging A Release Pull Request - proposed
+* [ADR-0020](0020-remove-old-event-posts-and-soft-delete-the-events.md) - Remove Old Event Posts And Soft Delete The Events - proposed

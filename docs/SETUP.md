@@ -51,6 +51,7 @@ Fill in (names only here; never commit the file):
 - `WGM_DEV_MODE=true`
 - `WGM_PUBLIC_URL` (the staging URL, after step 5)
 - `WGM_SMOKE_SECRET` (any long random string, such as `openssl rand -hex 32`)
+- `WGM_EVENT_KEEP_DAYS=1` (removes test event posts a day after they start)
 
 ## 5. Droplet and first deploy
 
