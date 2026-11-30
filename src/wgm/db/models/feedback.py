@@ -58,6 +58,12 @@ class Feedback(UUIDAuditBase):
     """Discord user ID of the sender; None when sent anonymously."""
     author_name: Mapped[str | None] = mapped_column(String(64), default=None)
     """The sender's server nickname when they sent it; None when anonymous."""
+    done_at: Mapped[datetime | None] = mapped_column(
+        DateTimeUTC(timezone=True), default=None
+    )
+    """When an admin marked it handled. It's kept, off the open list."""
+    done_by: Mapped[str | None] = mapped_column(String(32), default=None)
+    """Discord user ID of the admin who marked it done."""
 
     @property
     def anonymous(self) -> bool:

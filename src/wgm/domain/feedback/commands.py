@@ -1,7 +1,7 @@
 """`/wgm feedback ...`: sending feedback, and kinds of feedback with hints.
 
 `send` opens a form with one text box, showing the type's hint. Submitting it
-saves the feedback. Listing and replying come in later changes.
+saves the feedback. Listing is in `listing`; replying comes later.
 """
 
 from typing import Any
