@@ -1,7 +1,7 @@
 """`/wgm feedback list` and `/wgm feedback done`.
 
 Members see their own feedback (never anonymous feedback, which has no sender
-to match). Admins see everyone's, or only their own with `mine`. Lists are 10
+to match). Admins see everyone's, or only their own with `mine`. Lists are 5
 to a page, newest first, with Newer and Older buttons.
 
 Page buttons: `feedback:page:<page>:<type id or *>:<o|a>:<m|e>` for open or all,
@@ -23,6 +23,7 @@ from wgm.domain.discord.schemas import (
     ModalResponse,
 )
 from wgm.domain.feedback.commands import PREFIX, services, submit, suggest
+from wgm.domain.feedback.replies import submit_reply
 from wgm.domain.feedback.repositories import Filter
 from wgm.domain.feedback.services import PAGE_SIZE, FeedbackInputError
 
@@ -30,21 +31,37 @@ ALL_TYPES = "*"
 OPEN, ALL = "o", "a"
 MINE, EVERYONE = "m", "e"
 SHOW_CHOICES = ("open", "all")
-SHOWN_TEXT = 150
-"""Characters of each feedback's text in a list; the rest is cut."""
+SHOWN_TEXT = 120
+"""Characters of each feedback's text, and of its latest reply, in a list.
+
+With 5 to a page, this keeps a page under Discord's 2000 characters."""
 ACTION_ROW, BUTTON, SECONDARY = 1, 2, 2
 
 
+def _cut(text: str) -> str:
+    words = " ".join(text.split())
+    if len(words) > SHOWN_TEXT:
+        words = words[: SHOWN_TEXT - 1].rstrip() + "…"
+    return words
+
+
 def _entry(item: Feedback) -> str:
-    """**#12** · wgm-bug · Kael · <t:…:R> · ✅ done, then the text quoted."""
+    """**#12** · wgm-bug · Kael · <t:…:R> · ✅ done, the text quoted, then
+    the latest reply."""
     kind = item.feedback_type.name if item.feedback_type else "Feedback"
     who = item.author_name or "Anonymous"
     done = " · ✅ done" if item.done_at else ""
-    words = " ".join(item.text.split())
-    if len(words) > SHOWN_TEXT:
-        words = words[: SHOWN_TEXT - 1].rstrip() + "…"
     when = f"<t:{int(item.created_at.timestamp())}:R>"
-    return f"**#{item.number}** · {kind} · {who} · {when}{done}\n> {words}"
+    lines = [
+        f"**#{item.number}** · {kind} · {who} · {when}{done}",
+        f"> {_cut(item.text)}",
+    ]
+    if item.replies:
+        last = item.replies[-1]
+        earlier = len(item.replies) - 1
+        more = f" (+{earlier} earlier)" if earlier else ""
+        lines.append(f"↳ **{last.by_name}**{more}: {_cut(last.text)}")
+    return "\n".join(lines)
 
 
 def _custom_id(page: int, which: Filter) -> str:
@@ -146,10 +163,13 @@ async def _page(ctx: CommandContext) -> InteractionResponse:
 
 
 async def respond(ctx: CommandContext) -> InteractionResponse | ModalResponse:
-    """The feedback form and the list's page buttons."""
+    """The feedback and reply forms, and the list's page buttons."""
     data = ctx.interaction.data
-    if (data.custom_id if data else "").startswith(f"{PREFIX}:page:"):
+    custom_id = data.custom_id if data else ""
+    if custom_id.startswith(f"{PREFIX}:page:"):
         return await _page(ctx)
+    if custom_id.startswith(f"{PREFIX}:reply:"):
+        return await submit_reply(ctx)
     return await submit(ctx)
 
 

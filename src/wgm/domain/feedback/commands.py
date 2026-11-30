@@ -1,7 +1,7 @@
 """`/wgm feedback ...`: sending feedback, and kinds of feedback with hints.
 
 `send` opens a form with one text box, showing the type's hint. Submitting it
-saves the feedback. Listing is in `listing`; replying comes later.
+saves the feedback. Listing is in `listing`, replying in `replies`.
 """
 
 from typing import Any
@@ -105,7 +105,8 @@ async def _send(
     )
 
 
-def _name(member: Member) -> str:
+def member_name(member: Member) -> str:
+    """How the member shows in the server: nickname, display name or username."""
     return member.nick or member.user.global_name or member.user.username
 
 
@@ -123,7 +124,7 @@ async def submit(ctx: CommandContext) -> InteractionResponse:
     if data is None or member is None or kind is None or kind.guild_id != ctx.guild_id:
         return private_reply("That form isn't one of ours.")
     anonymous = parts[3] == ANONYMOUS
-    sender = None if anonymous else Sender(member.user.id, _name(member))
+    sender = None if anonymous else Sender(member.user.id, member_name(member))
     try:
         saved = await group.feedback.send(ctx.guild_id, kind, data.field(FIELD), sender)
     except FeedbackInputError as error:

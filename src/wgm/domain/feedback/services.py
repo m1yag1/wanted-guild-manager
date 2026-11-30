@@ -6,7 +6,7 @@ from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
 from attrs import frozen
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from wgm.db.models import Feedback, FeedbackType
+from wgm.db.models import Feedback, FeedbackReply, FeedbackType
 from wgm.db.models.feedback import HINT_LENGTH, TEXT_LENGTH
 from wgm.domain.feedback.repositories import (
     FeedbackRepository,
@@ -168,9 +168,7 @@ class FeedbackService(SQLAlchemyAsyncRepositoryService[Feedback, FeedbackReposit
         Raises:
             FeedbackInputError: There's no such number, or it's already done.
         """
-        found = await self.repository.numbered(guild_id, number)
-        if found is None:
-            raise FeedbackInputError(f"There's no feedback #{number}.")
+        found = await self.numbered(guild_id, number)
         if found.done_at is not None:
             raise FeedbackInputError(
                 f"#{number} was already marked done "
@@ -179,8 +177,35 @@ class FeedbackService(SQLAlchemyAsyncRepositoryService[Feedback, FeedbackReposit
         found.done_at, found.done_by = now, by
         return await self.update(found)
 
+    async def numbered(self, guild_id: str, number: int) -> Feedback:
+        """A server's feedback by its number.
 
-PAGE_SIZE = 10
+        Raises:
+            FeedbackInputError: There's no such number.
+        """
+        found = await self.repository.numbered(guild_id, number)
+        if found is None:
+            raise FeedbackInputError(f"There's no feedback #{number}.")
+        return found
+
+    async def reply(self, feedback: Feedback, text: str, by: Sender) -> FeedbackReply:
+        """Add an admin's reply to feedback.
+
+        Raises:
+            FeedbackInputError: The text is blank or too long.
+        """
+        text = text.strip()
+        if not text or len(text) > TEXT_LENGTH:
+            raise FeedbackInputError(f"Write 1 to {TEXT_LENGTH} characters of reply.")
+        answer = FeedbackReply(text=text, by=by.user_id, by_name=by.name)
+        feedback.replies.append(answer)
+        await self.update(feedback)
+        return answer
+
+
+PAGE_SIZE = 5
+"""Feedback per list page: with each one's latest reply, a page stays under
+Discord's 2000 characters."""
 
 
 class FeedbackServices:
