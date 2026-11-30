@@ -369,6 +369,8 @@ async def _add(ctx: CommandContext, values: dict[str, Any]) -> InteractionRespon
     if event is None or data is None:
         return private_reply(NOT_FOUND)
     user_id, choice_id = str(values["member"]), str(values["answer"])
+    if data.resolved.is_bot(user_id):
+        return private_reply("That's a bot, not a member.")
     name = data.resolved.name(user_id)
     status, role = CHOICES[choice_id]
     class_name = str(values.get("class", "")).strip().title() or None
