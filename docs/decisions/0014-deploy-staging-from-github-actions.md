@@ -1,6 +1,6 @@
 # Deploy staging from GitHub Actions
 
-* Status: proposed
+* Status: accepted
 * Date: 2026-11-28
 
 ## Context and Problem Statement

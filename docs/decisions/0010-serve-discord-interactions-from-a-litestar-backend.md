@@ -43,6 +43,9 @@ a Litestar backend receives Discord interactions over HTTPS.
 
 ## More Information
 
+* Reminders are sent when an admin asks, not by a background task: see ADR 0016.
+* Commands that open a form answer at once instead of deferring: see ADR 0017.
+
 * https://docs.litestar.dev
 * https://github.com/emmett-framework/granian
 * https://discord.com/developers/docs/interactions/overview
