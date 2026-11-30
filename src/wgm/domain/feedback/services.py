@@ -11,6 +11,7 @@ from wgm.db.models.feedback import HINT_LENGTH, TEXT_LENGTH
 from wgm.domain.feedback.repositories import (
     FeedbackRepository,
     FeedbackTypeRepository,
+    Filter,
 )
 
 TYPE_LENGTH = 32
@@ -150,6 +151,36 @@ class FeedbackService(SQLAlchemyAsyncRepositoryService[Feedback, FeedbackReposit
                 author_name=sender.name if sender else None,
             )
         )
+
+    async def page(
+        self, guild_id: str, which: Filter, page: int
+    ) -> tuple[list[Feedback], int]:
+        """Page `page` (from 0) of the feedback `which` picks, and the total."""
+        return await self.repository.page(
+            guild_id, which, offset=page * PAGE_SIZE, limit=PAGE_SIZE
+        )
+
+    async def mark_done(
+        self, guild_id: str, number: int, by: str, now: datetime
+    ) -> Feedback:
+        """Mark feedback handled, keeping it.
+
+        Raises:
+            FeedbackInputError: There's no such number, or it's already done.
+        """
+        found = await self.repository.numbered(guild_id, number)
+        if found is None:
+            raise FeedbackInputError(f"There's no feedback #{number}.")
+        if found.done_at is not None:
+            raise FeedbackInputError(
+                f"#{number} was already marked done "
+                f"<t:{int(found.done_at.timestamp())}:R> by <@{found.done_by}>."
+            )
+        found.done_at, found.done_by = now, by
+        return await self.update(found)
+
+
+PAGE_SIZE = 10
 
 
 class FeedbackServices:
