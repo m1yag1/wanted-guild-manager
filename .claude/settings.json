@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv run inv logs:*)",
+      "Bash(uv run inv status:*)",
+      "Bash(uv run inv github.bot:*)"
+    ]
+  }
+}
