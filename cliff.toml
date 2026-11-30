@@ -34,6 +34,8 @@ footer = """
 """
 # remove the leading and trailing whitespace from the templates
 trim = true
+# drop trailing blank lines; git-cliff adds the final newline (end-of-file hook)
+postprocessors = [{ pattern = '\n+\z', replace = "" }]
 
 [git]
 # parse the commits based on https://www.conventionalcommits.org
