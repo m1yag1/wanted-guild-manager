@@ -47,6 +47,8 @@ commit_preprocessors = [
 ]
 # regex for parsing and grouping commits
 commit_parsers = [
+  { message = "^fixup!", skip = true},
+  { message = "^Merge pull request", skip = true},
   { message = "^feat", group = "Added"},
   { message = "^fix", group = "Fixed"},
   { message = "^doc", group = "Documentation"},
@@ -55,7 +57,9 @@ commit_parsers = [
   { message = "^refactor", group = "Changed"},
   { message = "^style", group = "Styling"},
   { message = "^test", group = "Testing"},
-  { message = "^chore\\(release\\): prepare for", skip = true},
+  { message = "^ci", group = "Continuous Integration"},
+  { message = "^build", group = "Build"},
+  { message = "^chore\\(release\\)", skip = true},
   { message = "^chore\\(deps.*\\)", skip = true},
   { message = "^chore\\(pr\\)", skip = true},
   { message = "^chore\\(pull\\)", skip = true},
@@ -77,3 +81,7 @@ ignore_tags = ""
 topo_order = false
 # sort the commits inside sections by oldest/newest order
 sort_commits = "oldest"
+
+[bump]
+# The first release; later ones bump from the newest v* tag.
+initial_tag = "v0.1.0"
