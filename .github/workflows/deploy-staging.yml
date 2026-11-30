@@ -5,6 +5,7 @@ name: Deploy staging
 # - when the Auto-merge workflow merges a pull request (merges made with the
 #   workflow token don't start other workflows, so it starts this one),
 # - or by hand from the Actions tab, for any branch.
+# A release commit on main then starts Deploy production (ADR 0019).
 on:
   workflow_run:
     workflows: [CI]
@@ -86,3 +87,28 @@ jobs:
       # the whole builder suite on /demo, on a phone and a desktop.
       - name: Smoke test the live site
         run: uv run inv smoke --install
+
+  # A merged release pull request goes on to production once staging passed.
+  production:
+    name: Start the production deploy
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+
+      - name: Start Deploy production for a release commit on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+        run: |
+          subject=$(git log -1 --format=%s)
+          if [[ "$BRANCH" == main && "$subject" =~ ^chore\(release\):\ v[0-9] ]]; then
+            gh workflow run deploy-production.yml --ref main -f sha="$(git rev-parse HEAD)"
+            echo "Started Deploy production for $subject."
+          else
+            echo "Not a release commit on main; nothing to do."
+          fi

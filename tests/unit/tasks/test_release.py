@@ -3,112 +3,95 @@ from pathlib import Path
 import pytest
 from invoke.context import Context
 
-from tasks.release import (
-    ReleaseError,
-    changelog_version,
-    prepare,
-    prepare_task,
-    tag,
-    tag_task,
-)
+from tasks.release import ReleaseError, start, start_task
 from tasks.shell import Shell
 from tests.fixtures.commands import FakeCommand, MakeFakeCommand
 
-CHANGELOG = "# Changelog\n\n## [0.2.0] - 2026-12-01\n\n## [0.1.0] - 2026-11-30\n"
 
-
-@pytest.fixture
-def changelog(tmp_path: Path) -> Path:
-    path = tmp_path / "CHANGELOG.md"
-    path.write_text(CHANGELOG)
-    return path
-
-
-def _git(
-    fake_command: MakeFakeCommand,
-    subject: str = "chore(release): v0.2.0",
-    main: str = "abc",
-) -> FakeCommand:
-    return fake_command(
-        "git",
+def _tools(
+    fake_command: MakeFakeCommand, *, dirty: bool = False
+) -> tuple[FakeCommand, FakeCommand, FakeCommand]:
+    git = fake_command(
+        "git", [("status", {"stdout": " M tasks/x.py\n" if dirty else ""})]
+    )
+    hub = fake_command(
+        "gh", [("pr create", {"stdout": "https://github.com/o/r/pull/9\n"})]
+    )
+    cliff = fake_command(
+        "git-cliff",
         [
-            ("log -1", {"stdout": f"{subject}\n"}),
-            ("rev-parse HEAD", {"stdout": "abc\n"}),
-            ("rev-parse origin/main", {"stdout": f"{main}\n"}),
+            ("--bumped-version", {"stdout": "v0.3.0\n"}),
+            ("--unreleased", {"stdout": "### Added\n\n- Things\n"}),
         ],
     )
+    return git, hub, cliff
 
 
-def test_prepare_lets_git_cliff_pick_the_version(
-    fake_command: MakeFakeCommand, changelog: Path
+def test_opens_the_release_pull_request(
+    fake_command: MakeFakeCommand, tmp_path: Path
 ) -> None:
-    cliff = fake_command("git-cliff", [("--bumped-version", {"stdout": "v0.3.0\n"})])
+    git, hub, cliff = _tools(fake_command)
+    changelog = tmp_path / "CHANGELOG.md"
     messages: list[str] = []
 
-    version = prepare(Shell(Context()), changelog, "", messages.append, str(cliff.path))
-
-    assert version == "v0.3.0"
-    assert cliff.args()[-1] == ["--tag", "v0.3.0", "--output", str(changelog)]
-    assert "chore(release): v0.3.0" in messages[-1]
-
-
-def test_prepare_uses_the_given_version(
-    fake_command: MakeFakeCommand, changelog: Path
-) -> None:
-    cliff = fake_command("git-cliff")
-
-    prepare_task(
-        Context(), version="v1.0.0", changelog=str(changelog), cliff=str(cliff.path)
+    version = start(
+        Shell(Context()),
+        changelog,
+        "",
+        messages.append,
+        git=str(git.path),
+        gh=str(hub.path),
+        cliff=str(cliff.path),
     )
 
-    assert cliff.args() == [["--tag", "v1.0.0", "--output", str(changelog)]]
-
-
-def test_reads_the_newest_version(changelog: Path) -> None:
-    assert changelog_version(changelog) == "v0.2.0"
-
-
-@pytest.mark.parametrize("text", [None, "# Changelog\n\n## [Unreleased]\n"])
-def test_no_version_yet(tmp_path: Path, text: str | None) -> None:
-    path = tmp_path / "CHANGELOG.md"
-    if text is not None:
-        path.write_text(text)
-
-    with pytest.raises(ReleaseError, match="inv release.prepare"):
-        changelog_version(path)
-
-
-def test_tags_the_release_commit_and_pushes(
-    fake_command: MakeFakeCommand, changelog: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    git = _git(fake_command)
-
-    tag_task(Context(), changelog=str(changelog), git=str(git.path))
-
-    assert git.args()[-2:] == [
-        ["tag", "--annotate", "v0.2.0", "--message", "Release v0.2.0"],
-        ["push", "origin", "v0.2.0"],
+    assert version == "v0.3.0"
+    assert git.args()[2:] == [
+        ["switch", "--create", "release/v0.3.0", "origin/main"],
+        ["add", str(changelog)],
+        ["commit", "--message", "chore(release): v0.3.0"],
+        ["push", "--set-upstream", "origin", "release/v0.3.0"],
     ]
-    assert "Tagged and pushed v0.2.0" in capsys.readouterr().out
+    assert ["--tag", "v0.3.0", "--output", str(changelog)] in cliff.args()
+    assert hub.args() == [
+        [
+            "pr", "create", "--base", "main", "--head", "release/v0.3.0",
+            "--title", "chore(release): v0.3.0", "--body", "### Added\n\n- Things\n",
+        ]
+    ]  # fmt: skip
+    assert messages[0] == "Opened https://github.com/o/r/pull/9"
 
 
-def test_refuses_a_commit_that_is_not_the_release(
-    fake_command: MakeFakeCommand, changelog: Path
+def test_uses_the_given_version(fake_command: MakeFakeCommand, tmp_path: Path) -> None:
+    git, hub, cliff = _tools(fake_command)
+
+    start_task(
+        Context(),
+        version="v1.0.0",
+        changelog=str(tmp_path / "CHANGELOG.md"),
+        git=str(git.path),
+        gh=str(hub.path),
+        cliff=str(cliff.path),
+    )
+
+    assert not any("--bumped-version" in args for args in cliff.args())
+    assert ["switch", "--create", "release/v1.0.0", "origin/main"] in git.args()
+
+
+def test_refuses_uncommitted_changes(
+    fake_command: MakeFakeCommand, tmp_path: Path
 ) -> None:
-    git = _git(fake_command, subject="feat(events): something")
+    git, hub, cliff = _tools(fake_command, dirty=True)
 
-    with pytest.raises(ReleaseError, match="Merge the release pull request"):
-        tag(Shell(Context()), changelog, print, str(git.path))
+    with pytest.raises(ReleaseError, match="Commit or stash"):
+        start(
+            Shell(Context()),
+            tmp_path / "CHANGELOG.md",
+            "",
+            print,
+            git=str(git.path),
+            gh=str(hub.path),
+            cliff=str(cliff.path),
+        )
 
-    assert not any(args[0] == "tag" for args in git.args())
-
-
-def test_refuses_a_commit_that_is_not_on_main(
-    fake_command: MakeFakeCommand, changelog: Path
-) -> None:
-    git = _git(fake_command, main="def")
-
-    with pytest.raises(ReleaseError, match="Pull main first"):
-        tag(Shell(Context()), changelog, print, str(git.path))
-
-    assert not any(args[0] in ("tag", "push") for args in git.args())
+    assert git.args() == [["status", "--porcelain"]]
+    assert cliff.args() == hub.args() == []
