@@ -18,4 +18,4 @@
 * [ADR-0016](0016-remind-members-by-dm-when-an-admin-asks.md) - Remind Members By Dm When An Admin Asks - proposed
 * [ADR-0017](0017-collect-feedback-in-its-own-plugin.md) - Collect Feedback In Its Own Plugin - proposed
 * [ADR-0018](0018-smoke-test-staging-after-every-deploy.md) - Smoke Test Staging After Every Deploy - proposed
-* [ADR-0019](0019-release-to-production-from-a-tag.md) - Release To Production From A Tag - proposed
+* [ADR-0019](0019-release-to-production-by-merging-a-release-pull-request.md) - Release To Production By Merging A Release Pull Request - proposed

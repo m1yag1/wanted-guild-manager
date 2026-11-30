@@ -129,20 +129,20 @@ hostname, with its own Discord app (ADR 0019).
    Intent, and add it to the guild's server. Set `WGM_DISCORD_GUILD_ID` to
    that server, like staging. Leave `WGM_DEV_MODE` and `WGM_SMOKE_SECRET` out
    of `.env.production` (`inv deploy` refuses them there).
-2. Create a `production` environment with yourself as required reviewer and
-   only `v*` tags allowed.
+2. Create a `production` environment that only allows the `main` branch.
 3. Set its secrets, like step 8, with the `ci-production` key:
    `PRODUCTION_SSH_KEY`, `PRODUCTION_KNOWN_HOSTS`, `PRODUCTION_IP` and
    `PRODUCTION_ENV` (from `.env.production`).
 
-To release:
+To release, from a clean checkout (as the bot, so the pull request runs CI):
 
 ```bash
-uv run inv release.prepare            # writes CHANGELOG.md, prints the version
-# open a "chore(release): vX.Y.Z" pull request with it and merge it
-git switch main && git pull
-uv run inv release.tag                # pushes the tag; approve the deploy in Actions
+uv run inv github.bot --run "uv run inv release.start"
 ```
+
+It opens a `release/vX.Y.Z` pull request with the changelog. Merging it
+deploys staging, then production once staging passes, and publishes the
+GitHub release.
 
 `uv run inv rollback --env production` goes back to the previous release
 (code only; restore a database backup by hand if needed).
