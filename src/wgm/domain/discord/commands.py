@@ -156,7 +156,9 @@ async def help_text(ctx: CommandContext) -> str:
         for sub in subcommands
         if _allowed(sub, ctx, role_ids)
     ]
-    return "**Wanted Guild Manager**\n" + "\n".join(lines)
+    version = app_version(ctx.settings)
+    title = "Wanted Guild Manager" + ("" if version == "unknown" else f" {version}")
+    return f"**{title}**\n" + "\n".join(lines)
 
 
 def find_subcommand(
