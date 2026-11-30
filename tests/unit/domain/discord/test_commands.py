@@ -18,7 +18,7 @@ def test_wgm_groups_event_subcommands() -> None:
     command = wgm_command(Plugins(items=(EventPlugin(),)))
     top = {option["name"]: option for option in command["options"]}
 
-    assert set(top) == {"help", "setup", "event", "config"}
+    assert set(top) == {"help", "version", "setup", "event", "config"}
     assert top["event"]["type"] == 2
     assert [o["name"] for o in top["event"]["options"]] == [
         "create",

@@ -1,8 +1,9 @@
 from pathlib import Path
 
+import attrs
 import pytest
 
-from wgm.lib.settings import MissingSettingError, Settings, load_settings
+from wgm.lib.settings import MissingSettingError, Settings, app_version, load_settings
 
 KEY = "WGM_DISCORD_PUBLIC_KEY"
 
@@ -96,3 +97,20 @@ def test_the_builder_page_is_inside_the_package_unless_moved() -> None:
 
     assert default.parts[-2:] == ("wgm", "web")
     assert moved == Path("/srv/web")
+
+
+def test_the_version_file_is_in_the_working_directory_unless_moved() -> None:
+    default = Settings.from_env({KEY: "abc"}).version_file
+    moved = Settings.from_env({KEY: "abc", "WGM_VERSION_FILE": "/srv/V"}).version_file
+
+    assert default == Path("VERSION")
+    assert moved == Path("/srv/V")
+
+
+def test_an_empty_version_file_is_unknown(tmp_path: Path) -> None:
+    version = tmp_path / "VERSION"
+    version.write_text("\n")
+
+    settings = attrs.evolve(Settings.from_env({KEY: "abc"}), version_file=version)
+
+    assert app_version(settings) == "unknown"

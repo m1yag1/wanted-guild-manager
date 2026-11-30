@@ -24,11 +24,16 @@ from wgm.domain.discord.schemas import (
     InteractionType,
     ModalResponse,
 )
+from wgm.lib.settings import app_version
 from wgm.plugins import Plugins
 
 
 async def _help(ctx: CommandContext, values: dict[str, Any]) -> InteractionResponse:
     return private_reply(await help_text(ctx))
+
+
+async def _version(ctx: CommandContext, values: dict[str, Any]) -> InteractionResponse:
+    return private_reply(f"Wanted Guild Manager {app_version(ctx.settings)}")
 
 
 async def _setup(ctx: CommandContext, values: dict[str, Any]) -> InteractionResponse:
@@ -62,6 +67,9 @@ async def _config_show(
 
 CORE = (
     Subcommand(("help",), "Show the commands you can use", _help, server_only=False),
+    Subcommand(
+        ("version",), "Show which version is running", _version, server_only=False
+    ),
     Subcommand(("setup",), f"Create the {ADMIN_ROLE} role", _setup, (ADMIN_ROLE,)),
     Subcommand(
         ("config", "show"), "Show server-wide settings", _config_show, (ADMIN_ROLE,)

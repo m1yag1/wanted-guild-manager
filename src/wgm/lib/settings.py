@@ -86,6 +86,9 @@ class Settings:
     builder page start with it."""
     web_dir: Path = DEFAULT_WEB_DIR
     """The built static builder page, served at /builder when it exists."""
+    version_file: Path = Path("VERSION")
+    """Holds the deployed version. `inv deploy` writes it into each release, which
+    is the service's working directory."""
     environ: Mapping[str, str] = field(factory=dict, eq=False)
     """Every WGM_* variable, for the settings plugins declare."""
 
@@ -119,8 +122,17 @@ class Settings:
             smoke_secret=env.get("WGM_SMOKE_SECRET", "").strip(),
             public_url=env.get("WGM_PUBLIC_URL", "").strip().rstrip("/"),
             web_dir=Path(env.get("WGM_WEB_DIR", "").strip() or DEFAULT_WEB_DIR),
+            version_file=Path(env.get("WGM_VERSION_FILE", "").strip() or "VERSION"),
             environ={k: v for k, v in env.items() if k.startswith("WGM_")},
         )
+
+
+def app_version(settings: Settings) -> str:
+    """The deployed version, such as v0.1.0, or "unknown" when run locally."""
+    try:
+        return settings.version_file.read_text().strip() or "unknown"
+    except FileNotFoundError:
+        return "unknown"
 
 
 def load_settings(
