@@ -7,11 +7,13 @@ from tasks.config import ROOT, DropletConfig
 from tasks.observe import (
     logs_command,
     logs_task,
+    run_ssh,
     smoke_task,
     ssh_command,
     status_command,
     status_task,
 )
+from tasks.shell import CommandError, Shell
 from tests.fixtures.commands import MakeFakeCommand
 from tests.fixtures.discord_api import FakeDiscordApi
 from tests.fixtures.droplet import IP
@@ -23,6 +25,41 @@ def test_ssh_command_uses_the_project_key(config: DropletConfig) -> None:
     assert command[:3] == ["ssh", "-i", str(config.ssh_key_path)]
     assert command[-2:] == [f"deploy@{IP}", "uptime"]
     assert "IdentitiesOnly=yes" in command
+
+
+def test_run_ssh_retries_when_ssh_cannot_connect(
+    fake_command: MakeFakeCommand,
+) -> None:
+    reset = {"code": 255, "stderr": "Connection reset by peer", "first": 2}
+    ssh = fake_command("ssh", [("uptime", reset), ("uptime", {"stdout": "up\n"})])
+    waits: list[float] = []
+
+    output = run_ssh(Shell(Context()), [str(ssh.path), "uptime"], wait=waits.append)
+
+    assert output == "up\n"
+    assert waits == [5, 10]
+
+
+def test_run_ssh_gives_up_after_the_last_attempt(
+    fake_command: MakeFakeCommand,
+) -> None:
+    ssh = fake_command("ssh", [("", {"code": 255})])
+
+    with pytest.raises(CommandError):
+        run_ssh(Shell(Context()), [str(ssh.path)], attempts=3, wait=lambda _: None)
+
+    assert len(ssh.calls()) == 3
+
+
+def test_run_ssh_does_not_retry_a_failing_remote_command(
+    fake_command: MakeFakeCommand,
+) -> None:
+    ssh = fake_command("ssh", [("", {"code": 1})])
+
+    with pytest.raises(CommandError):
+        run_ssh(Shell(Context()), [str(ssh.path)], attempts=3, wait=lambda _: None)
+
+    assert len(ssh.calls()) == 1
 
 
 def test_app_logs_come_from_journald(config: DropletConfig) -> None:

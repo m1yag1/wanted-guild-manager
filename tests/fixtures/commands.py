@@ -21,7 +21,11 @@ call = {{
 with open({log!r}, "a") as log:
     log.write(json.dumps(call) + "\\n")
 joined = " ".join(args)
-reply = next((r for needle, r in rules if needle in joined), {{}})
+calls = len(pathlib.Path({log!r}).read_text().splitlines())
+reply = next(
+    (r for needle, r in rules if needle in joined and calls <= r.get("first", calls)),
+    {{}},
+)
 for path in reply.get("files", []):
     pathlib.Path(path).write_text("")
 sys.stdout.write(reply.get("stdout", ""))
@@ -59,7 +63,8 @@ def fake_command(tmp_path: Path) -> MakeFakeCommand:
 
     `rules` is a list of `(needle, reply)`: the first rule whose needle appears in
     the joined arguments decides the reply, which may set "stdout", "stderr",
-    "code" (exit status) and "files" (paths to create).
+    "code" (exit status), "files" (paths to create) and "first" (apply the rule
+    only to the first n calls).
     """
 
     def make(

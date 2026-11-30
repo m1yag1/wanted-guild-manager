@@ -1,5 +1,7 @@
 """Look at what is running on the droplet: logs and status."""
 
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 from invoke.context import Context
@@ -15,7 +17,7 @@ from tasks.discord import (
 )
 from tasks.droplet import INVENTORY, read_ip, ssh_options
 from tasks.errors import friendly_errors
-from tasks.shell import Shell, say
+from tasks.shell import CommandError, Shell, say
 from wgm.lib.settings import load_settings
 
 
@@ -30,6 +32,35 @@ def ssh_command(
         f"{config.user}@{ip}",
         remote,
     ]  # fmt: skip
+
+
+# ssh exits with 255 when ssh itself fails, such as a connection reset by a busy
+# sshd. Any other code comes from the remote command.
+SSH_FAILED = 255
+
+
+def run_ssh(
+    shell: Shell,
+    command: list[str],
+    *,
+    capture: bool = True,
+    attempts: int = 4,
+    wait: Callable[[float], None] = time.sleep,
+) -> str:
+    """Run an ssh command, retrying when ssh cannot connect.
+
+    Raises:
+        CommandError: The remote command failed, or ssh failed every attempt.
+    """
+    for attempt in range(1, attempts):
+        try:
+            return shell.run(command, capture=capture)
+        except CommandError as error:
+            if error.returncode != SSH_FAILED:
+                raise
+            say(f"ssh could not connect, retrying ({attempt}/{attempts - 1})")
+            wait(5 * attempt)
+    return shell.run(command, capture=capture)
 
 
 def logs_command(env: Environment, service: str, since: str, lines: int) -> str:
@@ -95,9 +126,8 @@ def logs_task(
     environment = config.environment(env)
     since = f"{since} ago" if since[-1:] in "smhd" and since[:-1].isdigit() else since
     remote = logs_command(environment, service, since, lines)
-    Shell(c).run(
-        ssh_command(config, read_ip(Path(inventory)), remote, ssh), capture=False
-    )
+    command = ssh_command(config, read_ip(Path(inventory)), remote, ssh)
+    run_ssh(Shell(c), command, capture=False)
 
 
 @task(
@@ -122,11 +152,8 @@ def status_task(
     config = DropletConfig.load(Path(config_file))
     environment = config.environment(env)
     ip = read_ip(Path(inventory))
-    say(
-        Shell(c)
-        .run(ssh_command(config, ip, status_command(environment, ip), ssh))
-        .rstrip()
-    )
+    command = ssh_command(config, ip, status_command(environment, ip), ssh)
+    say(run_ssh(Shell(c), command).rstrip())
     discord = load_settings(environ={}, env_file=secrets_file(env, secrets)).discord
     if not discord.bot_token:
         say("discord endpoint: not checked (no bot token)")
