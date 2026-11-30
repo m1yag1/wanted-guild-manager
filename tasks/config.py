@@ -19,6 +19,8 @@ class Environment:
     name: str
     subdomain: str
     port: int = field(validator=and_(instance_of(int), ge(1), le(65535)))
+    dev_tools: bool = False
+    """Whether dev mode and the smoke secret may be turned on (staging only)."""
 
     def hostname(self, ip: str) -> str:
         """The sslip.io hostname for `ip`, such as staging.1-2-3-4.sslip.io."""
@@ -59,9 +61,7 @@ class DropletConfig:
             **droplet,
             extra_keys=extra,
             environments={
-                name: Environment(
-                    name=name, subdomain=env["subdomain"], port=env["port"]
-                )
+                name: Environment(name=name, **env)
                 for name, env in data["environments"].items()
             },
         )
