@@ -97,7 +97,7 @@ async def test_admins_see_everyone_and_can_narrow_it(
 
     assert _content(every).startswith("**Feedback** (open, 3) · page 1 of 1")
     assert "**#3** · Guild · Anonymous · <t:" in _content(every)
-    assert _content(every).index("#3") < _content(every).index("#1")
+    assert _content(every).index("#1") < _content(every).index("#3")  # oldest first
     assert "**#2** · wgm-bug · Vex" in _content(bugs)
     assert "#1" not in _content(bugs)
     assert _content(mine).startswith("**Your feedback** (open, 1)")
@@ -146,19 +146,21 @@ async def test_long_lists_page_with_newer_and_older(
     await _send(settings, *[("Guild", f"Idea {n}", KAEL) for n in range(1, 8)])
 
     first = await interact(wgm_command("feedback list", **ADMIN))
-    newer, older = _buttons(first)
-    second = await interact(_as_admin(wgm_button(older["custom_id"])))
+    older, newer = _buttons(first)
+    second = await interact(_as_admin(wgm_button(newer["custom_id"])))
     back = await interact(_as_admin(wgm_button(_buttons(second)[0]["custom_id"])))
 
     assert _content(first).startswith("**Feedback** (open, 7) · page 1 of 2")
-    assert "**#7**" in _content(first)
-    assert "**#3**" in _content(first)
-    assert "**#2**" not in _content(first)
-    assert newer["disabled"]
-    assert not older["disabled"]
+    assert "**#1**" in _content(first)
+    assert "**#5**" in _content(first)
+    assert "**#6**" not in _content(first)
+    assert (older["label"], newer["label"]) == ("Older", "Newer")
+    assert older["disabled"]
+    assert not newer["disabled"]
     assert second["type"] == 7
     assert _content(second).startswith("**Feedback** (open, 7) · page 2 of 2")
-    assert "**#2**" in _content(second)
+    assert "**#6**" in _content(second)
+    assert "**#7**" in _content(second)
     assert _buttons(second)[1]["disabled"]
     assert _content(back) == _content(first)
 
