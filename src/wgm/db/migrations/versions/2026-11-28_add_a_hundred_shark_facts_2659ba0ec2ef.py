@@ -151,7 +151,7 @@ SHARK_FACTS = (
     'Goblin sharks live on deep ocean slopes down to 3,000 feet and have never been recorded killing a person.',
     'As top predators, sharks keep ocean food webs in balance by controlling prey populations.',
 )
-"""Mike's list of shark facts, each one readable on its own. 🦈"""
+"""A list of shark facts, each one readable on its own. 🦈"""
 
 
 def _table() -> sa.TableClause:
