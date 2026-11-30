@@ -5,7 +5,7 @@ name: Deploy staging
 # - when the Auto-merge workflow merges a pull request (merges made with the
 #   workflow token don't start other workflows, so it starts this one),
 # - or by hand from the Actions tab, for any branch.
-# A release commit on main then starts Deploy production (ADR 0019).
+# A release commit on main is then tagged and deployed to production (ADR 0019).
 on:
   workflow_run:
     workflows: [CI]
@@ -88,27 +88,35 @@ jobs:
       - name: Smoke test the live site
         run: uv run inv smoke --install
 
-  # A merged release pull request goes on to production once staging passed.
-  production:
-    name: Start the production deploy
+  # A merged release pull request goes on to production once staging passed:
+  # tag it, then start Deploy production on that tag. Tags pushed with the
+  # workflow token don't start workflows, but a dispatch does.
+  release:
+    name: Tag a release and start the production deploy
     needs: deploy
     runs-on: ubuntu-latest
     permissions:
       actions: write
+      contents: write
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.ref }}
 
-      - name: Start Deploy production for a release commit on main
+      - name: Tag a release commit on main and deploy the tag
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
         run: |
           subject=$(git log -1 --format=%s)
-          if [[ "$BRANCH" == main && "$subject" =~ ^chore\(release\):\ v[0-9] ]]; then
-            gh workflow run deploy-production.yml --ref main -f sha="$(git rev-parse HEAD)"
-            echo "Started Deploy production for $subject."
-          else
+          if [[ "$BRANCH" != main || ! "$subject" =~ ^chore\(release\):\ (v[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
             echo "Not a release commit on main; nothing to do."
+            exit 0
           fi
+          version=${BASH_REMATCH[1]}
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag --annotate "$version" --message "Release $version"
+          git push origin "$version"
+          gh workflow run deploy-production.yml --ref "$version"
+          echo "Tagged $version and started Deploy production."

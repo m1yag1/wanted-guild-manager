@@ -1,15 +1,14 @@
 name: Deploy production
 
-# Deploys a release (ADR 0019). `inv release.start` opens a release/vX.Y.Z pull
-# request with the changelog. Once it is merged and Deploy staging passes on
-# that commit (deploy and smoke tests), Deploy staging starts this workflow.
-# It can also be started by hand from the Actions tab with a release commit.
+# Deploys a release tag (ADR 0019). `inv release.start` opens a release/vX.Y.Z
+# pull request with the changelog. Once it is merged and Deploy staging passes
+# on that commit, Deploy staging tags it and starts this workflow on the tag.
+# Pushing a v* tag yourself, or running this from the Actions tab on a tag,
+# works too. The production environment only accepts v* tags.
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
-    inputs:
-      sha:
-        description: The chore(release) commit on main to deploy
-        required: true
 
 permissions:
   contents: read
@@ -24,7 +23,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       actions: read # the staging check
-      contents: write # the tag
     environment:
       name: production
       url: https://${{ steps.host.outputs.dashed }}.sslip.io
@@ -33,19 +31,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.sha }}
           fetch-depth: 0 # the version is `git describe`
 
-      - name: Check it's a release commit on main that passed staging
+      - name: Check the tag is a release commit on main that passed staging
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ inputs.sha }}
+          VERSION: ${{ github.ref_name }}
         run: |
-          subject=$(git log -1 --format=%s "$SHA")
-          version=${subject#chore(release): }
-          if [[ ! "$subject" =~ ^chore\(release\):\ v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::$SHA is \"$subject\", not a chore(release) commit."; exit 1
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            echo "::error::Run this on a v* tag, not a branch."; exit 1
+          fi
+          SHA=$(git rev-parse HEAD)
+          subject=$(git log -1 --format=%s)
+          if [ "$subject" != "chore(release): $VERSION" ]; then
+            echo "::error::$VERSION tags \"$subject\", not \"chore(release): $VERSION\"."; exit 1
           fi
           git merge-base --is-ancestor "$SHA" origin/main \
             || { echo "::error::$SHA is not on main."; exit 1; }
@@ -59,23 +59,7 @@ jobs:
           done
           [ -n "$passed" ] \
             || { echo "::error::$SHA has no successful staging deploy."; exit 1; }
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      # Tagging first makes `git describe` report the version during the build.
-      - name: Tag the release
-        env:
-          VERSION: ${{ steps.release.outputs.version }}
-          SHA: ${{ inputs.sha }}
-        run: |
-          if git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
-            [ "$(git rev-list -n 1 "$VERSION")" = "$SHA" ] \
-              || { echo "::error::$VERSION already tags another commit."; exit 1; }
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag --annotate "$VERSION" --message "Release $VERSION" "$SHA"
-            git push origin "$VERSION"
-          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - uses: astral-sh/setup-uv@v10.4.0 # no moving major tag upstream
         with:
@@ -132,7 +116,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.sha }}
           fetch-depth: 0 # git-cliff reads the history and tags
 
       - uses: astral-sh/setup-uv@v10.4.0
