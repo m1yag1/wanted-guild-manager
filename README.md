@@ -90,6 +90,10 @@ uv run inv smoke            # Playwright against the live site
 uv run inv deploy.rollback
 ```
 
+The read-only `status` and `logs` tasks and the `github.bot` task are pre-approved
+for Claude Code in `.claude/settings.json`; plain ssh, deploys and droplet tasks
+still ask.
+
 ## Conventions
 
 - Plain classes use [attrs](https://www.attrs.org/) (`@frozen`, `@define`);
