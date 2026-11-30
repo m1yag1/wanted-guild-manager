@@ -160,6 +160,10 @@ class EventService(SQLAlchemyAsyncRepositoryService[Event, EventRepository]):
         """Posted events whose sign-ups have closed but whose post still has buttons."""
         return await self.repository.due_to_lock(now)
 
+    async def started_before(self, cutoff: datetime) -> list[Event]:
+        """Events that started before `cutoff` and aren't deleted, in any server."""
+        return await self.repository.started_before(cutoff)
+
     async def class_counts(self, guild_id: str, role: str) -> dict[str, int]:
         """How often this server's members brought each class in a role."""
         return await self.repository.class_counts(guild_id, role)

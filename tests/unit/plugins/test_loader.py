@@ -95,7 +95,7 @@ def test_events_are_on_by_default() -> None:
 
     assert plugins.names == ("event", "static", "feedback")
     assert plugins.config == {
-        "event": {"close_check_seconds": 60.0},
+        "event": {"close_check_seconds": 60.0, "keep_days": None},
         "static": {},
         "feedback": {},
     }

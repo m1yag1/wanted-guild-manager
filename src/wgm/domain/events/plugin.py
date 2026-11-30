@@ -13,8 +13,11 @@ from wgm.domain.events.commands import SUBCOMMANDS, setup_line
 from wgm.domain.events.remind import PREFIX as REMIND
 from wgm.domain.events.remind import SUBCOMMAND as REMIND_COMMAND
 from wgm.domain.events.remind import press as press_remind
+from wgm.domain.events.retention import keep_days_job
 from wgm.domain.events.seed import DEV_SUBCOMMANDS
 from wgm.plugins.spec import Job, PluginConfig, SettingSpec
+
+HOUR = 3600.0
 
 
 def _seconds(text: str) -> float:
@@ -24,8 +27,18 @@ def _seconds(text: str) -> float:
     return seconds
 
 
+def _days(text: str) -> int | None:
+    """Empty keeps events forever."""
+    if text == "":
+        return None
+    days = int(text)
+    if days <= 0:
+        raise ValueError(text)
+    return days
+
+
 class EventPlugin:
-    """`/wgm event ...`, the sign-up buttons, and the close-lock job."""
+    """`/wgm event ...`, the sign-up buttons, and the close and keep-days jobs."""
 
     name = "event"
     settings: tuple[SettingSpec, ...] = (
@@ -34,6 +47,13 @@ class EventPlugin:
             "how often to check for closed sign-ups, in seconds, such as 60",
             default="60",
             parse=_seconds,
+        ),
+        SettingSpec(
+            "keep_days",
+            "how many days after it starts to remove an event's post, such as 1;"
+            " empty keeps events forever",
+            default="",
+            parse=_days,
         ),
     )
 
@@ -56,8 +76,11 @@ class EventPlugin:
         }
 
     def jobs(self, config: PluginConfig) -> tuple[Job, ...]:
-        """Lock posts as their sign-ups close."""
-        return (Job("lock closed posts", config["close_check_seconds"], close_job),)
+        """Lock posts as their sign-ups close, and remove old ones if asked."""
+        lock = Job("lock closed posts", config["close_check_seconds"], close_job)
+        if config["keep_days"] is None:
+            return (lock,)
+        return (lock, Job("remove old events", HOUR, keep_days_job))
 
     async def setup(self, ctx: CommandContext) -> str | None:
         """Point to the event channel, or check it."""

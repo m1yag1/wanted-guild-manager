@@ -57,6 +57,13 @@ class EventRepository(SQLAlchemyAsyncRepository[Event]):
         )
         return list(await self.session.scalars(statement))
 
+    async def started_before(self, cutoff: datetime) -> list[Event]:
+        """Events in any server that started before `cutoff` and aren't deleted."""
+        statement = select(Event).where(
+            Event.starts_at < cutoff, Event.deleted_at.is_(None)
+        )
+        return list(await self.session.scalars(statement))
+
     async def class_counts(self, guild_id: str, role: str) -> dict[str, int]:
         """How often this server's members brought each class in a role."""
         statement = (
