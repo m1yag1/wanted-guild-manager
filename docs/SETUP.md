@@ -126,9 +126,9 @@ Production runs on the same droplet at the bare `<ip-dashed>.sslip.io`
 hostname, with its own Discord app (ADR 0019).
 
 1. Create the production Discord app like step 1, turn on Server Members
-   Intent, and add it to the guild's server. Leave `WGM_DISCORD_GUILD_ID`,
-   `WGM_DEV_MODE` and `WGM_SMOKE_SECRET` out of `.env.production`
-   (`inv deploy` refuses the last two there).
+   Intent, and add it to the guild's server. Set `WGM_DISCORD_GUILD_ID` to
+   that server, like staging. Leave `WGM_DEV_MODE` and `WGM_SMOKE_SECRET` out
+   of `.env.production` (`inv deploy` refuses them there).
 2. Create a `production` environment with yourself as required reviewer and
    only `v*` tags allowed.
 3. Set its secrets, like step 8, with the `ci-production` key:
