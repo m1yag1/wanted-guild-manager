@@ -28,7 +28,7 @@ APP_ID = "1310000000000000000"
 POSTING = str((1 << 10) | (1 << 11) | (1 << 14) | (1 << 16))
 ADMIN = {"roles": (ADMIN_ROLE_ID,)}
 SIEGE = {"title": "Siege night", "type": "Siege", "date": "2099-12-05", "time": "20:00"}
-BOSSES = {**SIEGE, "title": "Boss run", "type": "Guild Bosses"}
+GUILD_RAID = {**SIEGE, "title": "Guild raid night", "type": "Guild Raid"}
 
 
 @pytest.fixture
@@ -122,9 +122,9 @@ async def test_only_events_that_use_statics_can_be_built(
     interact: Interact, wgm_command: MakeCommand, api: FakeDiscordApi
 ) -> None:
     siege = await _event(interact, wgm_command, api, **SIEGE)
-    bosses = await _event(interact, wgm_command, api, **BOSSES)
+    guild_raid = await _event(interact, wgm_command, api, **GUILD_RAID)
 
-    refused = await interact(wgm_command("static build", event=bosses, **ADMIN))
+    refused = await interact(wgm_command("static build", event=guild_raid, **ADMIN))
     unknown = await interact(wgm_command("static build", event="nope", **ADMIN))
     suggested = await interact(
         _typing(wgm_command("static build", event="", **ADMIN), "event")
@@ -190,7 +190,7 @@ async def test_event_list_offers_admins_build_buttons(
     api: FakeDiscordApi,
 ) -> None:
     siege = await _event(interact, wgm_command, api, **SIEGE)
-    await _event(interact, wgm_command, api, **BOSSES)
+    await _event(interact, wgm_command, api, **GUILD_RAID)
 
     admin_list = await interact(wgm_command("event list", **ADMIN))
     member_list = await interact(wgm_command("event list"))

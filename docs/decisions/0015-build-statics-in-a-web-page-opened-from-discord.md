@@ -5,12 +5,12 @@
 
 ## Context and Problem Statement
 
-After sign-ups close, the guild leader splits the members into statics: 6-person parties with a tank, a healer and DPS. Today that happens in another bot and the leader posts a screenshot in the static check-ins channel. Dragging people between parties is slow in slash commands, and the leader does it on a phone. Some event types, such as Guild Bosses, are fought as one big group and need no statics.
+After sign-ups close, the guild leader splits the members into statics: 6-person parties with a tank, a healer and DPS. Today that happens in another bot and the leader posts a screenshot in the static check-ins channel. Dragging people between parties is slow in slash commands, and the leader does it on a phone. Some event types, such as Guild Raid, are fought as one big group and need no statics.
 
 ## Decision
 
 * **Statics per event.** Attendance changes every fight, so each event gets its own statics, built from its sign-ups.
-* **A flag per event type.** `event_type.statics`, on by default, off for Guild Bosses. Admins change it with `/wgm event types action:statics`.
+* **A flag per event type.** `event_type.statics`, on by default, off for Guild Raid. Admins change it with `/wgm event types action:statics`.
 * **A web page served by the app.** A mobile-first page at `/builder` in this repo, served by the same Litestar app as the Discord endpoint, with its API under `/api`. The first draft comes from Lovable.
 * **Opened from Discord with a one-time link.** `/wgm static build` replies privately with a link holding a random token (stored hashed, 10 minutes, one use). The page swaps it for a 12-hour session cookie. Every save and publish checks the wgm-admin role again.
 * **Publish posts in Discord.** The bot posts the statics in the server's static check-ins channel and edits that post when they change.

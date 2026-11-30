@@ -47,6 +47,60 @@ def test_downgrade_removes_the_tables(commands: AlembicCommands, db_file: Path) 
     assert not {"event", "signup"} & _tables(db_file)
 
 
+BEFORE_GUILD_RAID = "b766671fcb37"
+"""The revision before Guild Bosses became Guild Raid."""
+
+
+def _type_names(db_file: Path) -> list[tuple[str | None, str]]:
+    with sqlite3.connect(db_file) as db:
+        rows = db.execute("select guild_id, name from event_type")
+        return sorted(rows, key=lambda row: (row[0] or "", row[1]))
+
+
+def _add_type(db_file: Path, guild_id: str, name: str) -> None:
+    with sqlite3.connect(db_file) as db:
+        db.execute(
+            "insert into event_type (id, guild_id, name, created_at, updated_at)"
+            " values (randomblob(16), ?, ?, '2026-11-30', '2026-11-30')",
+            (guild_id, name),
+        )
+
+
+def test_guild_bosses_becomes_guild_raid_and_back(
+    commands: AlembicCommands, db_file: Path
+) -> None:
+    """Server 2 already made its own Guild Raid, so its Guild Bosses stays."""
+    commands.upgrade(BEFORE_GUILD_RAID)
+    _add_type(db_file, "1", "Guild Bosses")
+    _add_type(db_file, "2", "Guild Bosses")
+    _add_type(db_file, "2", "Guild Raid")
+
+    commands.upgrade()
+    upgraded = _type_names(db_file)
+    commands.downgrade(BEFORE_GUILD_RAID)
+    downgraded = _type_names(db_file)
+
+    starters = [(None, "Boonstone"), (None, "Inter-server"), (None, "Riftstone")]
+    assert upgraded == [
+        *starters[:1],
+        (None, "Guild Raid"),
+        *starters[1:],
+        (None, "Siege"),
+        ("1", "Guild Raid"),
+        ("2", "Guild Bosses"),
+        ("2", "Guild Raid"),
+    ]
+    assert downgraded == [
+        *starters[:1],
+        (None, "Guild Bosses"),
+        *starters[1:],
+        (None, "Siege"),
+        ("1", "Guild Bosses"),
+        ("2", "Guild Bosses"),
+        ("2", "Guild Raid"),
+    ]
+
+
 def test_config_points_at_the_packaged_migrations(database_url: str) -> None:
     config: SQLAlchemyAsyncConfig = database_config(database_url)
 

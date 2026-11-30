@@ -445,7 +445,7 @@ async def _types(ctx: CommandContext, values: dict[str, Any]) -> InteractionResp
 
 
 def _type_label(kind: EventType) -> str:
-    """Siege, or Guild Bosses (no statics)."""
+    """Siege, or Guild Raid (no statics)."""
     return kind.name if kind.statics else f"{kind.name} (no statics)"
 
 
