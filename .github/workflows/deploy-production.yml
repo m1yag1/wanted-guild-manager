@@ -1,0 +1,116 @@
+name: Deploy production
+
+# Deploys a release tag (ADR 0019). `inv release.tag` pushes the tag once the
+# chore(release) pull request is merged. The commit must already have passed
+# the staging deploy and smoke tests, and Mike approves the production
+# environment before anything changes.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    name: Passed on staging
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Check the staging deploy of this commit succeeded
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          found=$(gh run list -R "$GITHUB_REPOSITORY" --workflow deploy-staging.yml \
+            --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq length)
+          if [ "$found" != "1" ]; then
+            echo "::error::$GITHUB_SHA has no successful staging deploy. Deploy it to staging first."
+            exit 1
+          fi
+
+  deploy:
+    name: Deploy to production
+    needs: staging
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://${{ steps.host.outputs.dashed }}.sslip.io
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the version is `git describe`
+
+      - uses: astral-sh/setup-uv@v10.4.0 # no moving major tag upstream
+        with:
+          python-version: "3.13"
+          enable-cache: true
+
+      - uses: actions/setup-node@v6 # builds the static builder page
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      # Same layout as the staging workflow, with the production CI key.
+      - name: Set up SSH, the inventory and the secrets file
+        id: host
+        env:
+          SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.PRODUCTION_KNOWN_HOSTS }}
+          ENV_FILE: ${{ secrets.PRODUCTION_ENV }}
+          IP: ${{ secrets.PRODUCTION_IP }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/wgm_do
+          chmod 600 ~/.ssh/wgm_do
+          ssh-keygen -y -f ~/.ssh/wgm_do > ~/.ssh/wgm_do.pub
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/wgm_known_hosts
+          printf '%s\n' "$ENV_FILE" > .env.production
+          printf '{"all": {"hosts": {"wgm": {"ansible_host": "%s"}}}}\n' "$IP" \
+            > deploy/ansible/inventories/wgm.json
+          echo "dashed=${IP//./-}" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy (backup, migrations, restart, Discord endpoint)
+        run: uv run inv deploy --env production
+
+      - name: Register the slash commands
+        run: uv run inv discord.register-commands --env production
+
+      - name: Check it's up
+        run: uv run inv status --env production
+
+      # Read-only: no smoke secret in production, so no sign-in tests.
+      - name: Smoke test the live site
+        run: uv run inv smoke --env production --install
+
+  release:
+    name: Publish the GitHub release
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # git-cliff reads the history
+
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: "3.13"
+          enable-cache: true
+
+      - name: Create the release with this version's changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          uvx git-cliff@2.12.0 --latest --strip all > notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md
