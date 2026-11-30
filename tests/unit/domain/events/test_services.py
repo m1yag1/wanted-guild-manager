@@ -4,8 +4,9 @@ from zoneinfo import ZoneInfo
 import pytest
 from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 
-from wgm.db.models import Event
+from wgm.db.models import Event, SignupStatus
 from wgm.domain.events.services import (
+    Answer,
     EventInputError,
     EventService,
     EventServices,
@@ -213,3 +214,43 @@ async def test_every_shark_fact_fits_and_is_unique(
     texts = [fact.text for fact in facts]
     assert len(texts) == len(set(texts)) == 110
     assert all(len(text) <= 200 for text in texts)
+
+
+def _answer(role: str, class_name: str | None = None) -> Answer:
+    return Answer(
+        "7", "Kael", SignupStatus.ATTENDING, role, by="7", class_name=class_name
+    )
+
+
+@pytest.mark.anyio
+async def test_new_answers_and_role_changes_after_close_are_late(
+    db_config: SQLAlchemyAsyncConfig,
+) -> None:
+    closes = NOW + timedelta(hours=1)
+    after = closes + timedelta(minutes=1)
+    async with db_config.get_session() as session:
+        events = EventService(session=session)
+        early = await events.create(_event("Early", 2, closes_at=closes))
+        new = await events.create(_event("New", 2, closes_at=closes))
+
+        early = await events.set_answer(early, _answer("Tank"), NOW)
+        on_time = events.signup(early, "7")
+        assert on_time is not None
+        before_close = on_time.late
+        early = await events.set_answer(early, _answer("Tank", "Crusader"), after)
+        class_only = on_time.late
+        early = await events.set_answer(early, _answer("DPS"), after)
+        moved = on_time.late
+        early = await events.set_answer(early, _answer("DPS", "Seeker"), after)
+        moved_then_class = on_time.late
+        new = await events.set_answer(new, _answer("Healer"), after)
+        added = events.signup(new, "7")
+
+    assert (before_close, class_only, moved, moved_then_class) == (
+        False,
+        False,
+        True,
+        True,
+    )
+    assert added is not None
+    assert added.late is True

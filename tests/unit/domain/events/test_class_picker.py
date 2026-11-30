@@ -83,7 +83,7 @@ async def test_first_time_members_pick_from_their_roles_classes(
 
 
 @pytest.mark.anyio
-async def test_returning_members_confirm_their_last_class(
+async def test_returning_members_get_their_last_class_back(
     interact: Interact,
     wgm_command: MakeCommand,
     wgm_button: MakeButton,
@@ -97,19 +97,43 @@ async def test_returning_members_confirm_their_last_class(
     prompt = await interact(wgm_button(f"signup:{second}:tank"))
     before = _post(roles)
     dropdown, buttons = _rows(prompt)
-    confirmed = await interact(wgm_button(buttons[0]["custom_id"]))
+    changed = await interact(wgm_button(dropdown[0]["custom_id"], values=["Warden"]))
 
-    assert "Last time you brought **Crusader**" in _content(prompt)
+    assert _content(prompt) == (
+        "You're down as **Tank** (Crusader) for **Siege night**. "
+        "Pick another to change it."
+    )
     assert dropdown[0]["options"][0] == {
         "label": "Crusader",
         "value": "Crusader",
         "description": "Greatsword + Sword",
         "default": True,
     }
-    assert [b["label"] for b in buttons] == ["Confirm Crusader", "Other classes"]
-    assert "🛡️ **Tanks (1)**\nKael\n" in before
-    assert _content(confirmed).startswith("You're down as **Tank** (Crusader)")
-    assert "🛡️ **Tanks (1)**\nKael (Crusader)" in _post(roles)
+    assert [b["label"] for b in buttons] == ["Other classes"]
+    assert "🛡️ **Tanks (1)**\nKael (Crusader)" in before
+    assert _content(changed).startswith("You're down as **Tank** (Warden)")
+    assert "🛡️ **Tanks (1)**\nKael (Warden)" in _post(roles)
+
+
+@pytest.mark.anyio
+async def test_members_without_a_remembered_class_show_class_missing(
+    interact: Interact,
+    wgm_command: MakeCommand,
+    wgm_button: MakeButton,
+    roles: FakeDiscordApi,
+) -> None:
+    first = await _create(interact, wgm_command, roles)
+    await interact(wgm_button(f"signup:{first}:tank"))
+    await interact(wgm_button(f"class:pick:{first}:Tank:0", values=["Crusader"]))
+    second = await _create(interact, wgm_command, roles)
+
+    prompt = await interact(wgm_button(f"signup:{second}:healer"))
+
+    assert _content(prompt) == (
+        "You're down as **Healer** for **Siege night**. Which class are you bringing?"
+    )
+    assert not any(o["default"] for o in _rows(prompt)[0][0]["options"])
+    assert "💚 **Healers (1)**\nKael (class?)" in _post(roles)
 
 
 @pytest.mark.anyio
@@ -163,7 +187,7 @@ async def test_switching_roles_clears_the_class_and_old_dropdowns_say_so(
         wgm_button(f"class:pick:{event_id}:Tank:0", values=["Warden"])
     )
 
-    assert "💚 **Healers (1)**\nKael\n" in _post(roles)
+    assert "💚 **Healers (1)**\nKael (class?)" in _post(roles)
     assert _content(stale) == "You're not down as Tank for **Siege night** anymore."
 
 
@@ -177,7 +201,7 @@ async def test_switching_roles_clears_the_class_and_old_dropdowns_say_so(
             ["Crusader"],
             "That button isn't one of ours.",
         ),
-        ("class:ok:{event}:Tank:Nobody", None, "That class isn't on the list."),
+        ("class:ok:{event}:Tank:Crusader", None, "That class isn't on the list."),
         ("class:pick:{event}:Tank:0", [], "That class isn't on the list."),
     ],
 )

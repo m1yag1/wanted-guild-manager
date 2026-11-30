@@ -97,11 +97,31 @@ async def test_admins_add_members_and_changes_after_close_are_late(
     locked = _post_edits(roles)[-1]
 
     assert _content(added) == "Put **Lyra** down as DPS for **Siege night**."
-    assert "🗡️ **DPS (1)**\nLyra\n" in on_time
+    assert "🗡️ **DPS (1)**\nLyra (class?)" in on_time
     assert _content(late) == "Put **Lyra** down as Healer (late) for **Siege night**."
-    assert "💚 **Healers (1)**\nLyra (late)" in post_words(locked)
+    assert "💚 **Healers (1)**\nLyra (class?, late)" in post_words(locked)
     assert "🗡️ **DPS (0)**\n-" in post_words(locked)
     assert all(b["disabled"] for b in post_buttons(locked))
+
+
+@pytest.mark.anyio
+async def test_admins_setting_only_a_class_after_close_is_not_late(
+    interact: Interact,
+    wgm_command: MakeCommand,
+    roles: FakeDiscordApi,
+    settings: Settings,
+    event_id: str,
+) -> None:
+    member = {"event": event_id, "member": MEMBER, "nicks": NICKS, **ADMIN}
+    await interact(wgm_command("event add", answer="dps", **member))
+    await _close(settings, event_id)
+
+    added = await interact(
+        wgm_command("event add", answer="dps", **{"class": "Seeker"}, **member)
+    )
+
+    assert _content(added) == "Put **Lyra** down as DPS (Seeker) for **Siege night**."
+    assert "🗡️ **DPS (1)**\nLyra (Seeker)\n" in post_words(_post_edits(roles)[-1])
 
 
 @pytest.mark.anyio

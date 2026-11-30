@@ -93,7 +93,7 @@ class Answer:
     """The member themselves, or the admin who set it."""
     reason: str | None = None
     class_name: str | None = None
-    """Set by an admin; members confirm theirs after answering."""
+    """Set by an admin; members pick theirs after answering."""
 
 
 @frozen
@@ -183,15 +183,18 @@ class EventService(SQLAlchemyAsyncRepositoryService[Event, EventRepository]):
     async def set_answer(self, event: Event, answer: Answer, now: datetime) -> Event:
         """Record a member's answer, replacing any earlier one, and log it.
 
-        Changes after sign-ups close are marked late.
+        New answers and status or role changes after sign-ups close are marked
+        late. Changing only the class keeps the late mark as it was.
         """
-        late = now >= (event.closes_at or event.starts_at)
+        closed = now >= (event.closes_at or event.starts_at)
         current = self.signup(event, answer.user_id)
         action = SignupAction.CHANGED
         if current is None:
             action = SignupAction.ADDED
             current = Signup(user_id=answer.user_id)
             event.signups.append(current)
+        changed = (current.status, current.role) != (answer.status, answer.role)
+        late = closed if changed else current.late
         if current.role != answer.role:
             current.class_name = None
         current.character_name, current.status, current.role = (
@@ -223,7 +226,7 @@ class EventService(SQLAlchemyAsyncRepositoryService[Event, EventRepository]):
         return await self.update(event)
 
     async def last_class(self, guild_id: str, user_id: str, role: str) -> str | None:
-        """The class a member last confirmed for a role in this server."""
+        """The class a member last brought in a role in this server."""
         found = await self._classes.get_one_or_none(
             guild_id=guild_id, user_id=user_id, role=role
         )

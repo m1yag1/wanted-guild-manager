@@ -140,8 +140,10 @@ def reason_form(event: Event, last: str | None = None) -> ModalResponse:
 async def press(ctx: CommandContext) -> InteractionResponse | ModalResponse:
     """Record the member's answer and redraw the post.
 
-    Pressing the answer they already gave never takes them off: their role
-    reopens the class picker, and Not attending reopens the reason form.
+    A role answer brings back the class they last brought in that role, so
+    the post shows one even if they skip the class picker. Pressing the
+    answer they already gave never takes them off: their role reopens the
+    class picker, and Not attending reopens the reason form.
     Members change their answer by pressing another button.
     """
     data = ctx.interaction.data
@@ -162,6 +164,12 @@ async def press(ctx: CommandContext) -> InteractionResponse | ModalResponse:
     if not (current and (current.status, current.role) == (status, role)):
         answer = Answer(member.user.id, _name(member), status, role, by=member.user.id)
         event = await events.set_answer(event, answer, ctx.now)
+    signup = events.signup(event, member.user.id)
+    if role is not None and signup is not None and signup.class_name is None:
+        # Bring back the class they last brought in this role, if any.
+        last = await events.last_class(event.guild_id, member.user.id, role)
+        if last is not None:
+            event = await events.set_class(event, signup, last)
     if role is None:
         return await redrawn(event, ctx)
     # Ask for their class privately; the post is redrawn through the API.

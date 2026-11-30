@@ -1,16 +1,17 @@
 """The private class dropdown a member gets after pressing Tank, Healer or DPS.
 
-The class they last confirmed for that role is pre-selected, but they still
-confirm it. Picking another class applies it at once. "Other classes" offers
-the classes the first dropdown left out, such as Seeker played as DPS.
+Pressing the role already brings back the class they last brought in it, so
+the message names the class they're down with and pre-selects it. Picking
+another class applies it at once. "Other classes" offers the classes the
+first dropdown left out, such as Seeker played as DPS.
 
 Only one dropdown shows at a time: "Other classes" swaps the message for a
 button per role, and each of those for that role's dropdown, with a button
 back to the member's own role.
 
 Custom ids: `class:pick:<event>:<role>:<n>` for dropdowns,
-`class:ok:<event>:<role>:<class>` to confirm, `class:more:<event>:<role>`,
-`class:group:<event>:<role>:<group role>` and `class:back:<event>:<role>`.
+`class:more:<event>:<role>`, `class:group:<event>:<role>:<group role>` and
+`class:back:<event>:<role>`.
 """
 
 from typing import Any
@@ -58,41 +59,34 @@ def _select(
 
 
 async def class_prompt(ctx: CommandContext, event: Event, role: str) -> MessageData:
-    """The private message: a dropdown, Confirm (if remembered) and Other classes."""
+    """The private message: a dropdown and Other classes.
+
+    If the member already has a class for this event, it's named and
+    pre-selected.
+    """
     events = ctx.services(EventServices).events
     shown = ranked(role, await events.class_counts(event.guild_id, role))
-    last = await events.last_class(event.guild_id, ctx.user_id, role)
-    chosen = last if last in shown else None
-    row = [
-        {
-            "type": BUTTON,
-            "style": SECONDARY,
-            "label": "Other classes",
-            "custom_id": f"{PREFIX}:more:{event.id}:{role}",
-        }
-    ]
-    if chosen:
-        row.insert(
-            0,
-            {
-                "type": BUTTON,
-                "style": PRIMARY,
-                "label": f"Confirm {chosen}",
-                "custom_id": f"{PREFIX}:ok:{event.id}:{role}:{chosen}",
-            },
-        )
-    hint = (
-        f" Last time you brought **{chosen}**: confirm it or pick another."
-        if chosen
-        else ""
+    signup = events.signup(event, ctx.user_id)
+    current = signup.class_name if signup and signup.role == role else None
+    content = (
+        f"You're down as **{role}** ({current}) for **{event.title}**. "
+        "Pick another to change it."
+        if current
+        else f"You're down as **{role}** for **{event.title}**. "
+        "Which class are you bringing?"
     )
+    more = {
+        "type": BUTTON,
+        "style": SECONDARY,
+        "label": "Other classes",
+        "custom_id": f"{PREFIX}:more:{event.id}:{role}",
+    }
     return MessageData(
-        content=f"You're down as **{role}** for **{event.title}**. Which class "
-        f"are you bringing?{hint}",
+        content=content,
         flags=MessageFlags.EPHEMERAL,
         components=[
-            _select(event, role, 0, shown, chosen=chosen),
-            {"type": ACTION_ROW, "components": row},
+            _select(event, role, 0, shown, chosen=current),
+            {"type": ACTION_ROW, "components": [more]},
         ],
         allowed_mentions={"parse": []},
     )
@@ -162,7 +156,7 @@ async def _navigate(
 
 
 async def pick_class(ctx: CommandContext) -> InteractionResponse:
-    """Answer the dropdown, Confirm, or Other classes."""
+    """Answer the dropdown or Other classes."""
     data = ctx.interaction.data
     parts = (data.custom_id if data else "").split(":")
     try:
@@ -178,9 +172,7 @@ async def pick_class(ctx: CommandContext) -> InteractionResponse:
         return _done(f"You're not down as {role} for **{event.title}** anymore.")
     if action in ("back", "more", "group"):
         return _replace(await _navigate(ctx, event, role, action, parts[4:]))
-    picked = parts[4] if action == "ok" and len(parts) > 4 else ""  # noqa: PLR2004
-    if action == "pick" and data and data.values:
-        picked = data.values[0]
+    picked = data.values[0] if action == "pick" and data and data.values else ""
     if picked not in WEAPONS:
         return private_reply("That class isn't on the list.")
     event = await events.set_class(event, signup, picked)
