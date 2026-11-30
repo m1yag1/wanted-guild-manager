@@ -1,6 +1,7 @@
 ---
-# Prepares the droplet: packages, users, SSH hardening, firewall, uv and Python,
-# and per environment a systemd service, an nginx site and a certificate.
+# Prepares the droplet: packages, users, SSH hardening, fail2ban, firewall, uv
+# and Python, and per environment a systemd service, an nginx site and a
+# certificate.
 # Run by `inv droplet.up` (first time as root) and `inv droplet.provision`.
 - name: Provision the droplet
   hosts: all
@@ -29,6 +30,11 @@
         name: ssh
         state: restarted
 
+    - name: Restart fail2ban
+      ansible.builtin.systemd_service:
+        name: fail2ban
+        state: restarted
+
     - name: Restart journald
       ansible.builtin.systemd_service:
         name: systemd-journald
@@ -51,6 +57,9 @@
           - unattended-upgrades
           - curl
           - sqlite3
+          - fail2ban
+          # fail2ban reads sshd's log from the journal through this.
+          - python3-systemd
         # Always refresh: a new droplet's package index can be stale and 404.
         update_cache: true
 
@@ -272,4 +281,39 @@
           PermitRootLogin no
           PasswordAuthentication no
           KbdInteractiveAuthentication no
+          # Internet scanners hold unauthenticated slots, and past MaxStartups
+          # sshd resets new connections, including deploys. Drop idle logins
+          # sooner and leave more room before resets start.
+          LoginGraceTime 20
+          MaxStartups 30:50:100
+          PerSourceMaxStartups 5
+          MaxAuthTries 3
+        validate: /usr/sbin/sshd -t -f %s
       notify: Restart ssh
+
+    - name: Ban addresses that keep failing SSH logins
+      ansible.builtin.copy:
+        dest: /etc/fail2ban/jail.d/wgm.local
+        mode: "0644"
+        content: |
+          # Managed by Ansible. Only failed logins count, so key logins (ours
+          # and CI's) are never banned. Repeat offenders get longer bans.
+          [sshd]
+          enabled = true
+          backend = systemd
+          maxretry = 5
+          findtime = 10m
+          bantime = 1h
+          bantime.increment = true
+          bantime.maxtime = 1w
+      notify: Restart fail2ban
+
+    - name: Check the fail2ban settings
+      ansible.builtin.command: fail2ban-client --test
+      changed_when: false
+
+    - name: Start fail2ban
+      ansible.builtin.systemd_service:
+        name: fail2ban
+        state: started
+        enabled: true
