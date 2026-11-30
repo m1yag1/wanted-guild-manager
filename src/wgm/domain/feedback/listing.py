@@ -2,7 +2,7 @@
 
 Members see their own feedback (never anonymous feedback, which has no sender
 to match). Admins see everyone's, or only their own with `mine`. Lists are 5
-to a page, newest first, with Newer and Older buttons.
+to a page, oldest first, with Older and Newer buttons.
 
 Page buttons: `feedback:page:<page>:<type id or *>:<o|a>:<m|e>` for open or all,
 and mine or everyone's.
@@ -104,7 +104,7 @@ async def _shown(ctx: CommandContext, which: Filter, page: int) -> MessageData:
             "custom_id": _custom_id(to, which),
             "disabled": not 0 <= to < pages,
         }
-        for label, to in (("Newer", page - 1), ("Older", page + 1))
+        for label, to in (("Older", page - 1), ("Newer", page + 1))
     ]
     return MessageData(
         content="\n\n".join([head, *(_entry(item) for item in found)]),
@@ -187,7 +187,7 @@ async def _done(ctx: CommandContext, values: dict[str, Any]) -> InteractionRespo
 SUBCOMMANDS = (
     Subcommand(
         ("feedback", "list"),
-        "Your feedback, or everyone's for admins, newest first",
+        "Your feedback, or everyone's for admins, oldest first",
         _list,
         options=[
             {

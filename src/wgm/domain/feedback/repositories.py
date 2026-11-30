@@ -54,7 +54,7 @@ class FeedbackRepository(SQLAlchemyAsyncRepository[Feedback]):
     async def page(
         self, guild_id: str, which: Filter, *, offset: int, limit: int
     ) -> tuple[list[Feedback], int]:
-        """One page of a server's feedback, newest first, and how many in all."""
+        """One page of a server's feedback, oldest first, and how many in all."""
         where: list[ColumnElement[bool]] = [Feedback.guild_id == guild_id]
         if which.type_id is not None:
             where.append(Feedback.feedback_type_id == which.type_id)
@@ -68,7 +68,7 @@ class FeedbackRepository(SQLAlchemyAsyncRepository[Feedback]):
         found = await self.session.scalars(
             select(Feedback)
             .where(*where)
-            .order_by(Feedback.number.desc())
+            .order_by(Feedback.number)
             .offset(offset)
             .limit(limit)
         )
