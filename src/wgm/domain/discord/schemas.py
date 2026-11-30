@@ -68,6 +68,7 @@ class ResolvedUser(msgspec.Struct):
 
     username: str = ""
     global_name: str | None = None
+    bot: bool = False
 
 
 class ResolvedMember(msgspec.Struct):
@@ -87,6 +88,10 @@ class Resolved(msgspec.Struct):
         user = self.users.get(user_id, ResolvedUser())
         nick = self.members.get(user_id, ResolvedMember()).nick
         return nick or user.global_name or user.username or user_id
+
+    def is_bot(self, user_id: str) -> bool:
+        """Whether the picked user is a bot, such as this one."""
+        return self.users.get(user_id, ResolvedUser()).bot
 
 
 class InteractionData(msgspec.Struct):

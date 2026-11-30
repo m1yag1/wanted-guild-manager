@@ -1,5 +1,6 @@
 """Admins changing the roster, late marks, Not attending reasons and history."""
 
+import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -122,6 +123,30 @@ async def test_admins_setting_only_a_class_after_close_is_not_late(
 
     assert _content(added) == "Put **Lyra** down as DPS (Seeker) for **Siege night**."
     assert "🗡️ **DPS (1)**\nLyra (Seeker)\n" in post_words(_post_edits(roles)[-1])
+
+
+def _bot(payload: bytes) -> bytes:
+    """Mark the picked member as a bot, as Discord does for apps."""
+    body = json.loads(payload)
+    body["data"]["resolved"]["users"][MEMBER]["bot"] = True
+    return json.dumps(body).encode()
+
+
+@pytest.mark.anyio
+async def test_bots_cannot_be_added_but_can_be_removed(
+    interact: Interact,
+    wgm_command: MakeCommand,
+    wgm_button: MakeButton,
+    event_id: str,
+) -> None:
+    member = {"event": event_id, "member": MEMBER, "nicks": NICKS, **ADMIN}
+    await interact(wgm_button(f"signup:{event_id}:dps", user_id=MEMBER, nick="Lyra"))
+
+    added = await interact(_bot(wgm_command("event add", answer="dps", **member)))
+    removed = await interact(_bot(wgm_command("event remove", **member)))
+
+    assert _content(added) == "That's a bot, not a member."
+    assert _content(removed) == "Took **Lyra** off the roster for **Siege night**."
 
 
 @pytest.mark.anyio
