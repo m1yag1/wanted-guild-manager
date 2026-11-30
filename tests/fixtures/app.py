@@ -40,7 +40,10 @@ def db_config(database_url: str) -> SQLAlchemyAsyncConfig:
 
 @pytest.fixture
 def settings(
-    signing_key: SigningKey, database_url: str, discord_api: FakeDiscordApi
+    signing_key: SigningKey,
+    database_url: str,
+    discord_api: FakeDiscordApi,
+    tmp_path: Path,
 ) -> Settings:
     """Settings whose Discord key matches `signing_key` and API is the local fake."""
     return Settings(
@@ -50,6 +53,7 @@ def settings(
             api_url=discord_api.url,
         ),
         database_url=database_url,
+        version_file=tmp_path / "VERSION",
     )
 
 

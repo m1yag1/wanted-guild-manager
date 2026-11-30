@@ -15,6 +15,7 @@ from tests.fixtures.discord import (
     post_words,
 )
 from tests.fixtures.discord_api import FakeDiscordApi
+from wgm.lib.settings import Settings
 
 ROLES = f"GET /guilds/{GUILD_ID}/roles"
 CREATE_ROLE = f"POST /guilds/{GUILD_ID}/roles"
@@ -240,3 +241,24 @@ async def test_dev_commands_are_not_answered_outside_dev_mode(
 
     assert _content(reply).startswith("Unknown command.")
     assert "seed" not in _content(reply)
+
+
+@pytest.mark.anyio
+async def test_version_shows_the_deployed_version(
+    interact: Interact, wgm_command: MakeCommand, settings: Settings
+) -> None:
+    settings.version_file.write_text("v0.1.0\n")
+
+    reply = await interact(wgm_command("version", in_server=False))
+
+    assert _content(reply) == "Wanted Guild Manager v0.1.0"
+    assert _private(reply)
+
+
+@pytest.mark.anyio
+async def test_version_without_a_release_is_unknown(
+    interact: Interact, wgm_command: MakeCommand
+) -> None:
+    reply = await interact(wgm_command("version", in_server=False))
+
+    assert _content(reply) == "Wanted Guild Manager unknown"
