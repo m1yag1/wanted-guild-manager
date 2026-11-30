@@ -1,6 +1,6 @@
 # Build statics in a web page opened from Discord
 
-* Status: proposed
+* Status: accepted
 * Date: 2026-11-28
 
 ## Context and Problem Statement

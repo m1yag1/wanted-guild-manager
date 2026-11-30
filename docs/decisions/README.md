@@ -12,6 +12,9 @@
 * [ADR-0010](0010-serve-discord-interactions-from-a-litestar-backend.md) - Serve Discord Interactions From A Litestar Backend - accepted
 * [ADR-0011](0011-store-events-and-sign-ups-in-sqlite.md) - Store Events And Sign Ups In Sqlite - accepted
 * [ADR-0012](0012-lint-and-format-python-with-ruff-enforced-by-pre-commit-hooks.md) - Lint And Format Python With Ruff Enforced By Pre Commit Hooks - accepted
-* [ADR-0013](0013-group-commands-into-plugins-turned-on-by-settings.md) - Group Commands Into Plugins Turned On By Settings - proposed
-* [ADR-0014](0014-deploy-staging-from-github-actions.md) - Deploy Staging From Github Actions - proposed
-* [ADR-0015](0015-build-statics-in-a-web-page-opened-from-discord.md) - Build Statics In A Web Page Opened From Discord - proposed
+* [ADR-0013](0013-group-commands-into-plugins-turned-on-by-settings.md) - Group Commands Into Plugins Turned On By Settings - accepted
+* [ADR-0014](0014-deploy-staging-from-github-actions.md) - Deploy Staging From Github Actions - accepted
+* [ADR-0015](0015-build-statics-in-a-web-page-opened-from-discord.md) - Build Statics In A Web Page Opened From Discord - accepted
+* [ADR-0016](0016-remind-members-by-dm-when-an-admin-asks.md) - Remind Members By Dm When An Admin Asks - proposed
+* [ADR-0017](0017-collect-feedback-in-its-own-plugin.md) - Collect Feedback In Its Own Plugin - proposed
+* [ADR-0018](0018-smoke-test-staging-after-every-deploy.md) - Smoke Test Staging After Every Deploy - proposed

@@ -1,6 +1,6 @@
 # Group commands into plugins turned on by settings
 
-* Status: proposed
+* Status: accepted
 * Date: 2026-11-27
 
 ## Context and Problem Statement
