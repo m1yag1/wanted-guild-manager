@@ -3,15 +3,16 @@
 Pressing the role already brings back the class they last brought in it, so
 the message names the class they're down with and pre-selects it. Picking
 another class applies it at once. "Other classes" offers the classes the
-first dropdown left out, such as Seeker played as DPS.
+first dropdown left out, such as Seeker played as DPS. "Confirm <class>"
+keeps the pre-selected class and closes the message.
 
 Only one dropdown shows at a time: "Other classes" swaps the message for a
 button per role, and each of those for that role's dropdown, with a button
 back to the member's own role.
 
 Custom ids: `class:pick:<event>:<role>:<n>` for dropdowns,
-`class:more:<event>:<role>`, `class:group:<event>:<role>:<group role>` and
-`class:back:<event>:<role>`.
+`class:ok:<event>:<role>:<class>`, `class:more:<event>:<role>`,
+`class:group:<event>:<role>:<group role>` and `class:back:<event>:<role>`.
 """
 
 from typing import Any
@@ -61,8 +62,8 @@ def _select(
 async def class_prompt(ctx: CommandContext, event: Event, role: str) -> MessageData:
     """The private message: a dropdown and Other classes.
 
-    If the member already has a class for this event, it's named and
-    pre-selected.
+    If the member already has a class for this event, it's named,
+    pre-selected and gets a Confirm button.
     """
     events = ctx.services(EventServices).events
     shown = ranked(role, await events.class_counts(event.guild_id, role))
@@ -81,12 +82,19 @@ async def class_prompt(ctx: CommandContext, event: Event, role: str) -> MessageD
         "label": "Other classes",
         "custom_id": f"{PREFIX}:more:{event.id}:{role}",
     }
+    confirm = {
+        "type": BUTTON,
+        "style": PRIMARY,
+        "label": f"Confirm {current}",
+        "custom_id": f"{PREFIX}:ok:{event.id}:{role}:{current}",
+    }
+    buttons = [confirm, more] if current else [more]
     return MessageData(
         content=content,
         flags=MessageFlags.EPHEMERAL,
         components=[
             _select(event, role, 0, shown, chosen=current),
-            {"type": ACTION_ROW, "components": [more]},
+            {"type": ACTION_ROW, "components": buttons},
         ],
         allowed_mentions={"parse": []},
     )
@@ -156,7 +164,7 @@ async def _navigate(
 
 
 async def pick_class(ctx: CommandContext) -> InteractionResponse:
-    """Answer the dropdown or Other classes."""
+    """Answer the dropdown, Confirm or Other classes."""
     data = ctx.interaction.data
     parts = (data.custom_id if data else "").split(":")
     try:
@@ -172,7 +180,10 @@ async def pick_class(ctx: CommandContext) -> InteractionResponse:
         return _done(f"You're not down as {role} for **{event.title}** anymore.")
     if action in ("back", "more", "group"):
         return _replace(await _navigate(ctx, event, role, action, parts[4:]))
-    picked = data.values[0] if action == "pick" and data and data.values else ""
+    if action == "ok":
+        picked = parts[4] if parts[4:] else ""
+    else:
+        picked = data.values[0] if action == "pick" and data and data.values else ""
     if picked not in WEAPONS:
         return private_reply("That class isn't on the list.")
     event = await events.set_class(event, signup, picked)

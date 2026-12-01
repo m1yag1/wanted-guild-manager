@@ -109,10 +109,35 @@ async def test_returning_members_get_their_last_class_back(
         "description": "Greatsword + Sword",
         "default": True,
     }
-    assert [b["label"] for b in buttons] == ["Other classes"]
+    assert [b["label"] for b in buttons] == ["Confirm Crusader", "Other classes"]
+    assert buttons[0]["style"] == 1
+    assert buttons[0]["custom_id"] == f"class:ok:{second}:Tank:Crusader"
     assert "🛡️ **Tanks (1)**\nKael (Crusader)" in before
     assert _content(changed).startswith("You're down as **Tank** (Warden)")
     assert "🛡️ **Tanks (1)**\nKael (Warden)" in _post(roles)
+
+
+@pytest.mark.anyio
+async def test_confirm_keeps_the_remembered_class_and_closes_the_message(
+    interact: Interact,
+    wgm_command: MakeCommand,
+    wgm_button: MakeButton,
+    roles: FakeDiscordApi,
+) -> None:
+    first = await _create(interact, wgm_command, roles)
+    await interact(wgm_button(f"signup:{first}:tank"))
+    await interact(wgm_button(f"class:pick:{first}:Tank:0", values=["Crusader"]))
+    second = await _create(interact, wgm_command, roles)
+    prompt = await interact(wgm_button(f"signup:{second}:tank"))
+
+    confirmed = await interact(wgm_button(_rows(prompt)[1][0]["custom_id"]))
+
+    assert confirmed["type"] == 7
+    assert _content(confirmed) == (
+        "You're down as **Tank** (Crusader) for **Siege night**."
+    )
+    assert confirmed["data"]["components"] == []
+    assert "🛡️ **Tanks (1)**\nKael (Crusader)" in _post(roles)
 
 
 @pytest.mark.anyio
@@ -186,9 +211,11 @@ async def test_switching_roles_clears_the_class_and_old_dropdowns_say_so(
     stale = await interact(
         wgm_button(f"class:pick:{event_id}:Tank:0", values=["Warden"])
     )
+    confirm = await interact(wgm_button(f"class:ok:{event_id}:Tank:Crusader"))
 
     assert "💚 **Healers (1)**\nKael (class?)" in _post(roles)
     assert _content(stale) == "You're not down as Tank for **Siege night** anymore."
+    assert _content(confirm) == _content(stale)
 
 
 @pytest.mark.anyio
@@ -201,7 +228,9 @@ async def test_switching_roles_clears_the_class_and_old_dropdowns_say_so(
             ["Crusader"],
             "That button isn't one of ours.",
         ),
-        ("class:ok:{event}:Tank:Crusader", None, "That class isn't on the list."),
+        ("class:ok:{event}:Tank:Bard", None, "That class isn't on the list."),
+        ("class:ok:{event}:Tank", None, "That class isn't on the list."),
+        ("class:what:{event}:Tank:Crusader", None, "That class isn't on the list."),
         ("class:pick:{event}:Tank:0", [], "That class isn't on the list."),
     ],
 )
