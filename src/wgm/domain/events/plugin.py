@@ -10,6 +10,8 @@ from wgm.domain.events.class_picker import PREFIX as CLASS
 from wgm.domain.events.class_picker import pick_class
 from wgm.domain.events.closing import close_job
 from wgm.domain.events.commands import SUBCOMMANDS, setup_line
+from wgm.domain.events.listing import PREFIX as LIST
+from wgm.domain.events.listing import press_page
 from wgm.domain.events.posting import (
     MAX_POST_HOURS,
     parse_clock,
@@ -87,13 +89,15 @@ class EventPlugin:
         return DEV_SUBCOMMANDS
 
     def buttons(self) -> Mapping[str, ButtonHandler]:
-        """Sign-up buttons, the reason form, class dropdown, cancel-all, remind."""
+        """Sign-up buttons, the reason form, class dropdown, cancel-all, remind,
+        and the list's Prev and Next."""
         return {
             "signup": press,
             REASON: submit_reason,
             CLASS: pick_class,
             CANCEL_ALL: press_cancel_all,
             REMIND: press_remind,
+            LIST: press_page,
         }
 
     def jobs(self, config: PluginConfig) -> tuple[Job, ...]:

@@ -21,6 +21,7 @@ from wgm.domain.discord.permissions import ADMIN_ROLE
 from wgm.domain.discord.schemas import InteractionResponse
 from wgm.domain.events.cancel_all import SUBCOMMAND as CANCEL_ALL
 from wgm.domain.events.classes import WEAPONS
+from wgm.domain.events.listing import list_events
 from wgm.domain.events.posting import not_posted, post_time, waiting_line
 from wgm.domain.events.posts import update_post
 from wgm.domain.events.roster import (
@@ -29,8 +30,6 @@ from wgm.domain.events.roster import (
     closing_line,
     heading,
     post_components,
-    reasons,
-    tally,
 )
 from wgm.domain.events.services import (
     MAX_CLOSE_MINUTES,
@@ -42,7 +41,6 @@ from wgm.domain.events.services import (
     parse_start,
     reschedule,
 )
-from wgm.domain.statics.buttons import build_buttons
 
 
 def services(ctx: CommandContext) -> EventServices:
@@ -138,27 +136,7 @@ async def _create(ctx: CommandContext, values: dict[str, Any]) -> InteractionRes
 
 
 async def _list(ctx: CommandContext, values: dict[str, Any]) -> InteractionResponse:
-    upcoming = await services(ctx).events.upcoming(ctx.guild_id, ctx.now)
-    admin = bool(upcoming) and await ctx.may((ADMIN_ROLE,))
-    posts = [
-        "\n".join(
-            line
-            for line in (
-                heading(event),
-                waiting_line(event, ctx.now)
-                if event.waiting
-                else closing_line(event, ctx.now),
-                tally(event),
-                reasons(event) if admin else "",
-            )
-            if line
-        )
-        for event in upcoming
-    ]
-    reply = private_reply("\n\n".join(posts) or "No upcoming events.")
-    if admin and "static" in ctx.plugins.names and reply.data:
-        reply.data.components = build_buttons(upcoming) or None
-    return reply
+    return await list_events(ctx)
 
 
 async def _channel(ctx: CommandContext, values: dict[str, Any]) -> InteractionResponse:
