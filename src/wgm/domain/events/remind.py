@@ -24,6 +24,7 @@ from wgm.domain.discord.schemas import (
 )
 from wgm.domain.events.commands import EVENT_OPTION, NOT_FOUND, suggest
 from wgm.domain.events.dms import dm_components
+from wgm.domain.events.posting import not_posted
 from wgm.domain.events.roster import is_closed
 from wgm.domain.events.services import EventServices
 
@@ -56,6 +57,8 @@ def _why_not(ctx: CommandContext, event: Event | None) -> str | None:
     """Why this event can't be reminded about, or None if it can."""
     if event is None or event.cancelled_at or event.starts_at <= ctx.now:
         return NOT_FOUND
+    if event.waiting:
+        return f"{not_posted(event)} Reminders can go out after that."
     if is_closed(event, ctx.now):
         return f"Sign-ups for **{event.title}** have closed."
     if event.reminded_at:

@@ -327,8 +327,7 @@ async def test_admins_choose_the_server_close_time(
     await interact(wgm_command("event create", **ADMIN, **EVENT))
 
     assert (
-        "Posted: 24 hours before the start, not before 09:00 America/New_York\n"
-        "Sign-ups close: 30 minutes before the start"
+        "Posted: right away\nSign-ups close: 30 minutes before the start"
     ) in _content(before)
     assert _content(reply).startswith(f"Sign-ups for new events will close {said}.")
     assert f"Sign-ups close: {said}" in _content(after)

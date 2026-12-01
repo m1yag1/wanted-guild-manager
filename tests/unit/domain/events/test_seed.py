@@ -142,3 +142,33 @@ async def test_a_closed_test_event_stays_locked_when_edited_or_reopens_when_move
     assert all(_disabled(renamed))
     assert "🔒 Sign-ups close <t:" in post_words(moved)
     assert not any(_disabled(moved))
+
+
+@pytest.mark.anyio
+async def test_posts_soon_waits_two_minutes_whatever_the_post_hours(
+    interact: Interact, wgm_command: MakeCommand, roles: FakeDiscordApi
+) -> None:
+    channel = "1290000000000000001"
+    posting = str((1 << 10) | (1 << 11) | (1 << 14) | (1 << 16))
+    roles.responses[f"GET /guilds/{GUILD_ID}/roles"] = (
+        200,
+        [
+            {"id": GUILD_ID, "name": "@everyone", "permissions": posting},
+            {"id": ADMIN_ROLE_ID, "name": "wgm-admin", "permissions": "0"},
+        ],
+    )
+    roles.responses[f"GET /guilds/{GUILD_ID}/members/{APP_ID}"] = (200, {"roles": []})
+    roles.responses[f"GET /channels/{channel}"] = (
+        200,
+        {"id": channel, "name": "sign-up", "permission_overwrites": []},
+    )
+
+    reply = await interact(wgm_command("event seed", preset="posts-soon", **ADMIN))
+    listed = await interact(wgm_command("event list"))
+
+    assert re.match(
+        rf"Saved \*\*Posts soon · Kael \d\d:\d\d\*\*\. I'll post it in <#{channel}> ",
+        reply["data"]["content"],
+    )
+    assert "Posts <t:" in listed["data"]["content"]
+    assert [r for r in roles.requests if r.method == "POST"] == []
