@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from wgm.db.models import (
     DEFAULT_CLOSE_MINUTES,
-    DEFAULT_POST_HOURS,
     Event,
     EventType,
     GuildSettings,
@@ -35,8 +34,6 @@ TYPE_LENGTH = 32
 """The longest event type name."""
 MAX_CLOSE_MINUTES = 7 * 24 * 60
 """Sign-ups can close at most a week before the start."""
-MAX_POST_HOURS = 7 * 24
-"""Events can be posted at most a week before the start."""
 
 
 class EventInputError(ValueError):
@@ -82,44 +79,6 @@ def closing_time(starts_at: datetime, minutes: int, now: datetime) -> datetime:
             "already passed. Use a later start or a smaller `close`."
         )
     return closes_at
-
-
-def parse_clock(clock: str) -> int:
-    """A 24-hour time like 09:00 as minutes after midnight.
-
-    Raises:
-        EventInputError: It isn't a time like 09:00.
-    """
-    try:
-        moment = time.fromisoformat(clock.strip())
-    except ValueError:
-        raise EventInputError("Use a 24-hour time like 09:00.") from None
-    return moment.hour * 60 + moment.minute
-
-
-def show_clock(minutes: int) -> str:
-    """540 -> "09:00"."""
-    return f"{minutes // 60:02d}:{minutes % 60:02d}"
-
-
-def post_time(event: Event, settings: GuildSettings, zone: ZoneInfo) -> datetime | None:
-    """When the event should be posted, or None to post it right away.
-
-    That's `post_hours` before the start. If that's earlier in the day than
-    `post_earliest`, it moves to `post_earliest` that same day, unless that
-    would be after sign-ups close.
-    """
-    if not settings.post_hours:
-        return None
-    due = event.starts_at - timedelta(hours=settings.post_hours)
-    if settings.post_earliest is None:
-        return due
-    local = due.astimezone(zone)
-    earliest = time(settings.post_earliest // 60, settings.post_earliest % 60)
-    if local.time() >= earliest:
-        return due
-    moved = datetime.combine(local.date(), earliest, zone).astimezone(UTC)
-    return moved if moved < (event.closes_at or event.starts_at) else due
 
 
 @frozen
@@ -338,9 +297,7 @@ class GuildSettingsService(
         """A server's settings, with defaults if never changed."""
         found = await self.get_one_or_none(guild_id=guild_id)
         return found or GuildSettings(
-            guild_id=guild_id,
-            close_minutes=DEFAULT_CLOSE_MINUTES,
-            post_hours=DEFAULT_POST_HOURS,
+            guild_id=guild_id, close_minutes=DEFAULT_CLOSE_MINUTES
         )
 
     async def _change(self, guild_id: str, **values: Any) -> GuildSettings:
@@ -362,13 +319,6 @@ class GuildSettingsService(
     async def set_close_minutes(self, guild_id: str, minutes: int) -> GuildSettings:
         """Choose how long before the start sign-ups close, for new events."""
         return await self._change(guild_id, close_minutes=minutes)
-
-    async def set_post_time(
-        self, guild_id: str, hours: int, earliest: int | None
-    ) -> GuildSettings:
-        """Choose how long before the start events are posted, and how early
-        in the day (minutes after midnight, None for any time)."""
-        return await self._change(guild_id, post_hours=hours, post_earliest=earliest)
 
 
 def _named(types: list[EventType], typed: str) -> EventType | None:

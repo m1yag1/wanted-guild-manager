@@ -1,7 +1,7 @@
 # Post events a set time before they start
 
 * Status: proposed
-* Date: 2026-11-30
+* Date: 2026-12-01
 
 ## Context and Problem Statement
 
@@ -9,25 +9,26 @@ Guild managers plan events days ahead, as they did with the TLGM calendar. If ev
 
 ## Decision
 
-* **A server setting, not a per-event one.** `guild_settings.post_hours` (default 24) says how long before the start an event is posted. 0 posts right away, as before. `/wgm event post-time` changes it and `/wgm event settings` shows it.
-* **An earliest time of day.** `guild_settings.post_earliest` (minutes after midnight in the bot's time zone, unset for any time) keeps posts from going out overnight. A post due earlier in the day waits until then, unless that's after sign-ups close.
-* **Waiting is derived, not stored.** An event with no post yet, not cancelled or deleted, is waiting. Its post time is worked out from the setting, so changing the setting applies to every waiting event.
+* **Two event plugin settings, not commands.** `WGM_EVENT_POST_HOURS` (default 24, 0 posts right away) says how long before the start an event is posted. `WGM_EVENT_POST_EARLIEST` (default 09:00 in `WGM_TIMEZONE`, `any` for any time) keeps posts from going out overnight. A post due earlier in the day waits until then, unless that's after sign-ups close. `/wgm event settings` shows them. Changing them means changing the deploy environment and redeploying.
+* **Waiting is derived, not stored.** An event with no post yet, not cancelled or deleted, is waiting. Its post time is worked out from the settings, so a new value applies to every waiting event.
 * **A job posts them.** An event plugin job posts due events, soonest start first.
-* **Nobody joins a waiting event.** It shows in `/wgm event list`, can be edited or cancelled, but sign-ups, admin add and remove, and reminders wait for the post.
+* **Nobody joins a waiting event.** It shows in `/wgm event list` and can be edited or cancelled, but sign-ups, admin add and remove, and reminders wait for the post.
 
 ## Consequences
 
 ### Positive
 
 * Events post in start order, a day out, during the day.
-* Old events and servers that set 0 hours behave as before.
+* No new command and no migration: the slash command list stays short.
 
 ### Negative
 
 * An event made inside the window posts at once, so it can land after a later event that's already up. Discord can't reorder posts.
+* Admins can't change the post time from Discord; it takes a redeploy.
 * Every command that touches a post has to handle an event without one.
 
 ## Considered Alternatives
 
-* A post time per event: more options on create, and Mike wants one rule for the server.
+* A `/wgm event post-time` command with per-server settings in the database: one more command for something that rarely changes.
+* A post time per event: more options on create, and one rule for the server is enough.
 * Storing the post time on the event: changing the setting would then need to rewrite waiting events.

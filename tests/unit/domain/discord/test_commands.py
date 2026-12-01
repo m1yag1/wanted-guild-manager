@@ -32,7 +32,6 @@ def test_wgm_groups_event_subcommands() -> None:
         "list",
         "channel",
         "close-time",
-        "post-time",
         "settings",
         "remind",
     ]

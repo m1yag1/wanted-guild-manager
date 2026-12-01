@@ -1,6 +1,7 @@
 """Turning plugins on from settings, and refusing settings that can't work."""
 
 from collections.abc import Callable, Mapping
+from datetime import time
 from typing import Any
 
 import pytest
@@ -95,7 +96,12 @@ def test_events_are_on_by_default() -> None:
 
     assert plugins.names == ("event", "static", "feedback")
     assert plugins.config == {
-        "event": {"close_check_seconds": 60.0, "keep_days": None},
+        "event": {
+            "close_check_seconds": 60.0,
+            "keep_days": None,
+            "post_hours": 24,
+            "post_earliest": time(9, 0),
+        },
         "static": {},
         "feedback": {},
     }

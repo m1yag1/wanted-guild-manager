@@ -10,6 +10,7 @@ from wgm.domain.events.class_picker import PREFIX as CLASS
 from wgm.domain.events.class_picker import pick_class
 from wgm.domain.events.closing import close_job
 from wgm.domain.events.commands import SUBCOMMANDS, setup_line
+from wgm.domain.events.posting import MAX_POST_HOURS, parse_clock, parse_hours
 from wgm.domain.events.remind import PREFIX as REMIND
 from wgm.domain.events.remind import SUBCOMMAND as REMIND_COMMAND
 from wgm.domain.events.remind import press as press_remind
@@ -54,6 +55,20 @@ class EventPlugin:
             " empty keeps events forever",
             default="",
             parse=_days,
+        ),
+        SettingSpec(
+            "post_hours",
+            f"how many hours before it starts to post an event, 0 to {MAX_POST_HOURS};"
+            " 0 posts right away",
+            default="24",
+            parse=parse_hours,
+        ),
+        SettingSpec(
+            "post_earliest",
+            "no event posts before this 24-hour time of day, such as 09:00, in"
+            " WGM_TIMEZONE; any for any time",
+            default="09:00",
+            parse=parse_clock,
         ),
     )
 
