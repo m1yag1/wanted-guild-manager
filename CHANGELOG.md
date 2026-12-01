@@ -4,7 +4,25 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-## [0.1.0] - 2026-11-30
+## [0.2.0] - 2026-12-01
+
+### Added
+
+- **discord**: Show the running version with /wgm version
+- **discord**: Show the version in the /wgm help header
+- **events**: Remove old event posts after WGM_EVENT_KEEP_DAYS
+
+### Fixed
+
+- **events**: Rename Guild Bosses event type to Guild Raid
+- **events**: Keep the class step from being skipped
+- **events**: Don't add bots to rosters
+- **events**: Sort class suggestions and match on weapons
+- **deploy**: Retry dropped SSH connections and add fail2ban
+
+### Miscellaneous Tasks
+
+- **claude**: Pre-approve read-only inv tasks and bot commands## [0.1.0] - 2026-11-30
 
 ### Added
 
