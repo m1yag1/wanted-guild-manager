@@ -114,6 +114,8 @@ async def press(ctx: CommandContext) -> InteractionResponse:
     for event in events:
         event.cancelled_at = ctx.now
         await ctx.services(EventServices).events.update(event)
+        if event.message_id is None:
+            continue  # Waiting: never posted, so no post to redraw.
         posts.append(
             (
                 event.channel_id or "",

@@ -94,6 +94,25 @@ class Event(UUIDAuditBase):
         DateTimeUTC(timezone=True), default=None
     )
     """When the post was locked after closing; empty until the job does it."""
+    post_at: Mapped[datetime | None] = mapped_column(
+        DateTimeUTC(timezone=True), default=None
+    )
+    """When the posting job puts it up. Empty for events posted when made.
+
+    An event with `post_at` and no `message_id` is waiting: listed, but nobody
+    can sign up yet.
+    """
+
+    @property
+    def waiting(self) -> bool:
+        """Saved but not posted yet, and not cancelled or deleted."""
+        return (
+            self.post_at is not None
+            and self.message_id is None
+            and self.cancelled_at is None
+            and self.deleted_at is None
+        )
+
     cancelled_at: Mapped[datetime | None] = mapped_column(
         DateTimeUTC(timezone=True), default=None
     )

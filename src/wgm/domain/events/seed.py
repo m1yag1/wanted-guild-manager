@@ -46,9 +46,18 @@ class Preset:
     """None leaves the close time unset, like events made before closing existed."""
     roster: bool = False
     description: str | None = None
+    posts_in: timedelta | None = None
+    """Wait this long before posting it, whatever WGM_EVENT_POST_HOURS says.
+    None posts it right away."""
 
 
 PRESETS = {
+    "posts-soon": Preset(
+        "Posts soon",
+        timedelta(days=2),
+        timedelta(minutes=30),
+        posts_in=timedelta(minutes=2),
+    ),
     "closes-soon": Preset("Closes soon", timedelta(minutes=35), timedelta(minutes=30)),
     "closed": Preset("Already closed", timedelta(minutes=20), timedelta(minutes=30)),
     "busy": Preset(
@@ -124,7 +133,10 @@ async def _seed(ctx: CommandContext, values: dict[str, Any]) -> InteractionRespo
     group = ctx.services(EventServices)
     event_type = await group.types.unlisted(ctx.guild_id, TEST_TYPE, ctx.now)
     fact = await group.facts.pick()
-    return await post_event(ctx, test_event(preset, ctx, ctx.now, event_type, fact))
+    post_at = ctx.now + preset.posts_in if preset.posts_in else None
+    return await post_event(
+        ctx, test_event(preset, ctx, ctx.now, event_type, fact), post_at
+    )
 
 
 DEV_SUBCOMMANDS = (

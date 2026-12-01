@@ -1,4 +1,4 @@
-"""The event plugin: events, sign-up buttons, and locking posts at close."""
+"""The event plugin: events, sign-up buttons, and posting and locking posts."""
 
 from collections.abc import Mapping
 
@@ -10,7 +10,12 @@ from wgm.domain.events.class_picker import PREFIX as CLASS
 from wgm.domain.events.class_picker import pick_class
 from wgm.domain.events.closing import close_job
 from wgm.domain.events.commands import SUBCOMMANDS, setup_line
-from wgm.domain.events.posting import MAX_POST_HOURS, parse_clock, parse_hours
+from wgm.domain.events.posting import (
+    MAX_POST_HOURS,
+    parse_clock,
+    parse_hours,
+    post_job,
+)
 from wgm.domain.events.remind import PREFIX as REMIND
 from wgm.domain.events.remind import SUBCOMMAND as REMIND_COMMAND
 from wgm.domain.events.remind import press as press_remind
@@ -39,7 +44,8 @@ def _days(text: str) -> int | None:
 
 
 class EventPlugin:
-    """`/wgm event ...`, the sign-up buttons, and the close and keep-days jobs."""
+    """`/wgm event ...`, the sign-up buttons, and the post, close and keep-days
+    jobs."""
 
     name = "event"
     settings: tuple[SettingSpec, ...] = (
@@ -91,11 +97,15 @@ class EventPlugin:
         }
 
     def jobs(self, config: PluginConfig) -> tuple[Job, ...]:
-        """Lock posts as their sign-ups close, and remove old ones if asked."""
-        lock = Job("lock closed posts", config["close_check_seconds"], close_job)
+        """Post waiting events when their time comes, lock posts as their
+        sign-ups close, and remove old ones if asked. Posting and locking share
+        `close_check_seconds`."""
+        every = config["close_check_seconds"]
+        lock = Job("lock closed posts", every, close_job)
+        post = Job("post waiting events", every, post_job)
         if config["keep_days"] is None:
-            return (lock,)
-        return (lock, Job("remove old events", HOUR, keep_days_job))
+            return (post, lock)
+        return (post, lock, Job("remove old events", HOUR, keep_days_job))
 
     async def setup(self, ctx: CommandContext) -> str | None:
         """Point to the event channel, or check it."""

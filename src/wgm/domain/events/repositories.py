@@ -57,6 +57,22 @@ class EventRepository(SQLAlchemyAsyncRepository[Event]):
         )
         return list(await self.session.scalars(statement))
 
+    async def due_to_post(self, now: datetime) -> list[Event]:
+        """Waiting events whose post time has come and that haven't started,
+        soonest start first."""
+        statement = (
+            select(Event)
+            .where(
+                Event.post_at <= now,
+                Event.starts_at > now,
+                Event.message_id.is_(None),
+                Event.cancelled_at.is_(None),
+                Event.deleted_at.is_(None),
+            )
+            .order_by(Event.starts_at, Event.created_at)
+        )
+        return list(await self.session.scalars(statement))
+
     async def started_before(self, cutoff: datetime) -> list[Event]:
         """Events in any server that started before `cutoff` and aren't deleted."""
         statement = select(Event).where(

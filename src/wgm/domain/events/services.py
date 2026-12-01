@@ -160,6 +160,10 @@ class EventService(SQLAlchemyAsyncRepositoryService[Event, EventRepository]):
         """Posted events whose sign-ups have closed but whose post still has buttons."""
         return await self.repository.due_to_lock(now)
 
+    async def due_to_post(self, now: datetime) -> list[Event]:
+        """Waiting events whose post time has come, soonest start first."""
+        return await self.repository.due_to_post(now)
+
     async def started_before(self, cutoff: datetime) -> list[Event]:
         """Events that started before `cutoff` and aren't deleted, in any server."""
         return await self.repository.started_before(cutoff)

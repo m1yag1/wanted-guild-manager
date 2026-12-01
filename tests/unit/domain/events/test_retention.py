@@ -130,9 +130,13 @@ def test_the_job_runs_hourly_only_when_keep_days_is_set() -> None:
     unset, one = _config(), _config(WGM_EVENT_KEEP_DAYS="1")
 
     assert unset["keep_days"] is None
-    assert [job.name for job in EventPlugin().jobs(unset)] == ["lock closed posts"]
+    assert [job.name for job in EventPlugin().jobs(unset)] == [
+        "post waiting events",
+        "lock closed posts",
+    ]
     assert one["keep_days"] == 1
     assert [(job.name, job.seconds) for job in EventPlugin().jobs(one)] == [
+        ("post waiting events", 60.0),
         ("lock closed posts", 60.0),
         ("remove old events", 3600.0),
     ]
