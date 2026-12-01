@@ -11,7 +11,7 @@ import msgspec
 from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 
 from wgm.domain.discord.client import DiscordApiError, DiscordClient
-from wgm.domain.discord.commands import run_command
+from wgm.domain.discord.commands import command_name, find_subcommand, run_command
 from wgm.domain.discord.context import CommandContext, private_reply
 from wgm.domain.discord.schemas import (
     Interaction,
@@ -19,6 +19,7 @@ from wgm.domain.discord.schemas import (
     ModalResponse,
 )
 from wgm.lib.settings import Settings
+from wgm.lib.timing import timed
 from wgm.plugins import Plugins
 
 logger = logging.getLogger(__name__)
@@ -33,7 +34,22 @@ async def finish_command(
     db: SQLAlchemyAsyncConfig,
     plugins: Plugins,
 ) -> None:
-    """Run the command in its own session and edit the real reply in."""
+    """Run the command in its own session and edit the real reply in.
+
+    The timing covers both, since the member waits for the edit.
+    """
+    name = command_name(find_subcommand(plugins, interaction.data))
+    with timed("command", name):
+        await _finish(interaction, settings, discord, db, plugins)
+
+
+async def _finish(
+    interaction: Interaction,
+    settings: Settings,
+    discord: DiscordClient,
+    db: SQLAlchemyAsyncConfig,
+    plugins: Plugins,
+) -> None:
     async with db.get_session() as session:
         ctx = CommandContext(
             interaction=interaction,

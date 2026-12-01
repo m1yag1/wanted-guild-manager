@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from wgm.domain.discord.client import DiscordClient
 from wgm.domain.discord.commands import (
+    command_name,
     find_subcommand,
     press_button,
     run_command,
@@ -31,6 +32,7 @@ from wgm.domain.discord.schemas import (
     ModalResponse,
 )
 from wgm.lib.settings import Settings
+from wgm.lib.timing import timed
 
 
 class DiscordController(Controller):
@@ -83,10 +85,14 @@ class DiscordController(Controller):
             plugins=state.plugins,
         )
         if data.type is InteractionType.APPLICATION_COMMAND_AUTOCOMPLETE:
-            return Response(await suggest(ctx))
+            with timed("autocomplete", command_name(sub)):
+                return Response(await suggest(ctx))
         if data.type is InteractionType.APPLICATION_COMMAND:
-            return Response(await run_command(ctx))  # a form, so it can't wait
-        answer = await press_button(ctx)
+            with timed("command", command_name(sub)):
+                return Response(await run_command(ctx))  # a form, so it can't wait
+        custom_id = data.data.custom_id if data.data else ""
+        with timed("button", custom_id.split(":")[0]):
+            answer = await press_button(ctx)
         return Response(
             answer,
             background=BackgroundTasks([BackgroundTask(work) for work in ctx.later])

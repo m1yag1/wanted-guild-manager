@@ -171,6 +171,11 @@ def find_subcommand(
     return {sub.path: sub for sub in all_subcommands(plugins)}.get(path)
 
 
+def command_name(sub: Subcommand | None) -> str:
+    """A subcommand's path for logs, such as "event list"."""
+    return " ".join(sub.path) if sub else "unknown"
+
+
 async def run_command(ctx: CommandContext) -> InteractionResponse | ModalResponse:
     """Answer a /wgm slash command."""
     data = ctx.interaction.data
