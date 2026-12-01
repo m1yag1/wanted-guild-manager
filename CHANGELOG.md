@@ -4,11 +4,27 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.3.0] - 2026-12-01
+
+### Added
+
+- **events**: Choose when events are posted with WGM_EVENT_POST_HOURS
+- **events**: Wait to post far-off events and post them on time
+- **events**: List upcoming events a page at a time
+- **logs**: Log how long commands, buttons and jobs take
+
+### Fixed
+
+- **discord**: Never leave a slash command thinking
+
 ## [0.2.1] - 2026-12-01
 
 ### Fixed
 
-- **events**: Bring back the class Confirm button## [0.2.0] - 2026-12-01
+- **events**: Bring back the class Confirm button
+
+## [0.2.0] - 2026-12-01
 
 ### Added
 
@@ -26,7 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Miscellaneous Tasks
 
-- **claude**: Pre-approve read-only inv tasks and bot commands## [0.1.0] - 2026-11-30
+- **claude**: Pre-approve read-only inv tasks and bot commands
+
+## [0.1.0] - 2026-11-30
 
 ### Added
 
