@@ -343,6 +343,43 @@ async def test_members_cannot_change_the_close_time(
 
 
 @pytest.mark.anyio
+async def test_admins_choose_when_events_are_posted(
+    interact: Interact, wgm_command: MakeCommand
+) -> None:
+    async def post_time(**values: Any) -> str:
+        reply = await interact(wgm_command("event post-time", **values, **ADMIN))
+        return _content(reply)
+
+    before = _content(await interact(wgm_command("event settings", **ADMIN)))
+    early = await post_time(hours=24, earliest="09:00")
+    kept = await post_time(hours=1)
+    settings = _content(await interact(wgm_command("event settings", **ADMIN)))
+    any_time = await post_time(hours=12, earliest="ANY")
+    now = await post_time(hours=0)
+    typo = await post_time(hours=24, earliest="9am")
+
+    assert "Posted: 24 hours before the start\n" in before
+    assert early.startswith(
+        "Events will be posted 24 hours before the start, not before 09:00 "
+        "America/New_York. Until then they show in `/wgm event list`"
+    )
+    assert kept.startswith("Events will be posted 1 hour before the start, not before")
+    assert "Posted: 1 hour before the start, not before 09:00" in settings
+    assert any_time.startswith("Events will be posted 12 hours before the start.")
+    assert now == "Events will be posted right away."
+    assert typo == "Use a 24-hour time like 09:00. Or `any` to post at any time of day."
+
+
+@pytest.mark.anyio
+async def test_members_cannot_change_the_post_time(
+    interact: Interact, wgm_command: MakeCommand
+) -> None:
+    reply = await interact(wgm_command("event post-time", hours=1))
+
+    assert _content(reply).startswith("You need the wgm-admin role")
+
+
+@pytest.mark.anyio
 async def test_events_whose_sign_ups_would_already_be_closed_are_refused(
     interact: Interact,
     wgm_command: MakeCommand,
