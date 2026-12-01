@@ -13,6 +13,7 @@ from wgm.db.models.event import (
 from wgm.db.models.feedback import Feedback, FeedbackReply, FeedbackType
 from wgm.db.models.guild import (
     DEFAULT_CLOSE_MINUTES,
+    DEFAULT_POST_HOURS,
     GuildSettings,
 )
 from wgm.db.models.static import (
@@ -28,6 +29,7 @@ __all__ = [
     "BuilderLink",
     "BuilderSession",
     "DEFAULT_CLOSE_MINUTES",
+    "DEFAULT_POST_HOURS",
     "Event",
     "EventType",
     "Feedback",

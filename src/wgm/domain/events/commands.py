@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from wgm.db.models import Event, EventType
+from wgm.db.models import Event, EventType, GuildSettings
 from wgm.domain.discord.channel_check import ChannelCheck, check_channel
 from wgm.domain.discord.client import DiscordApiError
 from wgm.domain.discord.context import CommandContext, Subcommand, private_reply
@@ -33,13 +33,16 @@ from wgm.domain.events.roster import (
 )
 from wgm.domain.events.services import (
     MAX_CLOSE_MINUTES,
+    MAX_POST_HOURS,
     Answer,
     EventInputError,
     EventServices,
     NewTimes,
     closing_time,
+    parse_clock,
     parse_start,
     reschedule,
+    show_clock,
 )
 from wgm.domain.statics.buttons import build_buttons
 
@@ -168,6 +171,46 @@ async def _close_time(
     )
 
 
+def _posted(settings: GuildSettings, zone: str) -> str:
+    """When events are posted, such as "24 hours before the start, not before
+    09:00 America/New_York"."""
+    if not settings.post_hours:
+        return "right away"
+    unit = "hour" if settings.post_hours == 1 else "hours"
+    when = f"{settings.post_hours} {unit} before the start"
+    if settings.post_earliest is None:
+        return when
+    return f"{when}, not before {show_clock(settings.post_earliest)} {zone}"
+
+
+ANY_TIME = "any"
+"""Typed as `earliest` to post at any time of day."""
+
+
+async def _post_time(
+    ctx: CommandContext, values: dict[str, Any]
+) -> InteractionResponse:
+    hours = int(values["hours"])
+    guilds = services(ctx).guilds
+    earliest = (await guilds.for_guild(ctx.guild_id)).post_earliest
+    typed = str(values.get("earliest", "")).strip()
+    try:
+        if typed:
+            earliest = None if typed.casefold() == ANY_TIME else parse_clock(typed)
+    except EventInputError as error:
+        return private_reply(f"{error} Or `{ANY_TIME}` to post at any time of day.")
+    settings = await guilds.set_post_time(ctx.guild_id, hours, earliest)
+    waiting = (
+        " Until then they show in `/wgm event list`, but nobody can sign up."
+        if hours
+        else ""
+    )
+    return private_reply(
+        f"Events will be posted {_posted(settings, str(ctx.settings.timezone))}."
+        f"{waiting}"
+    )
+
+
 async def _settings(ctx: CommandContext, values: dict[str, Any]) -> InteractionResponse:
     settings = await services(ctx).guilds.for_guild(ctx.guild_id)
     channel = "not set (events post where the command runs)"
@@ -179,6 +222,7 @@ async def _settings(ctx: CommandContext, values: dict[str, Any]) -> InteractionR
         details = f"\n\n{warning}{result.report()}"
     return private_reply(
         f"**Event settings**\nChannel: {channel}\n"
+        f"Posted: {_posted(settings, str(ctx.settings.timezone))}\n"
         f"Sign-ups close: {_before(settings.close_minutes)}\n"
         f"Times are entered in: {ctx.settings.timezone}{details}"
     )
@@ -604,6 +648,29 @@ SUBCOMMANDS = (
         _close_time,
         (ADMIN_ROLE,),
         [_minutes("minutes", "Minutes before the start, such as 30", required=True)],
+    ),
+    Subcommand(
+        ("event", "post-time"),
+        "Choose how long before the start events are posted",
+        _post_time,
+        (ADMIN_ROLE,),
+        [
+            integer(
+                "hours",
+                "Hours before the start, such as 24; 0 posts right away",
+                required=True,
+                low=0,
+                high=MAX_POST_HOURS,
+            ),
+            _optional(
+                text(
+                    "earliest",
+                    f"No posts before this time of day, like 09:00; {ANY_TIME} for "
+                    "any time",
+                    max_length=5,
+                )
+            ),
+        ],
     ),
     Subcommand(
         ("event", "settings"), "Show the event settings", _settings, (ADMIN_ROLE,)

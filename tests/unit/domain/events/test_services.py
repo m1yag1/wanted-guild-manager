@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 
-from wgm.db.models import Event, SignupStatus
+from wgm.db.models import Event, GuildSettings, SignupStatus
 from wgm.domain.events.services import (
     Answer,
     EventInputError,
@@ -13,7 +13,10 @@ from wgm.domain.events.services import (
     GuildSettingsService,
     NewTimes,
     closing_time,
+    parse_clock,
+    post_time,
     reschedule,
+    show_clock,
 )
 
 NOW = datetime(2026, 11, 27, 12, 0, tzinfo=UTC)
@@ -101,6 +104,73 @@ async def test_close_minutes_default_to_30_and_can_change(
 
     assert before.close_minutes == 30
     assert (after.close_minutes, after.event_channel_id) == (60, "7")
+
+
+@pytest.mark.anyio
+async def test_post_time_defaults_to_24_hours_at_any_time_of_day(
+    db_config: SQLAlchemyAsyncConfig,
+) -> None:
+    async with db_config.get_session() as session:
+        guilds = GuildSettingsService(session=session)
+        before = await guilds.for_guild("1")
+        await guilds.set_post_time("1", 12, 540)
+        after = await guilds.for_guild("1")
+
+    assert (before.post_hours, before.post_earliest) == (24, None)
+    assert (after.post_hours, after.post_earliest) == (12, 540)
+
+
+def _starting(local: datetime, close_minutes: int = 30) -> Event:
+    starts_at = local.replace(tzinfo=EASTERN).astimezone(UTC)
+    return Event(
+        guild_id="1",
+        title="Siege",
+        starts_at=starts_at,
+        closes_at=starts_at - timedelta(minutes=close_minutes),
+        created_by="42",
+    )
+
+
+def _settings(hours: int, earliest: int | None) -> GuildSettings:
+    return GuildSettings(guild_id="1", post_hours=hours, post_earliest=earliest)
+
+
+def _eastern(moment: datetime | None) -> datetime | None:
+    return moment.astimezone(EASTERN).replace(tzinfo=None) if moment else None
+
+
+@pytest.mark.parametrize(
+    ("starts", "hours", "earliest", "posts"),
+    [
+        # Saturday 8 PM: Friday 8 PM, after 9 AM so it doesn't move.
+        (datetime(2026, 12, 5, 20), 24, 540, datetime(2026, 12, 4, 20)),
+        # Saturday 7 AM: Friday 7 AM is too early, so Friday 9 AM.
+        (datetime(2026, 12, 5, 7), 24, 540, datetime(2026, 12, 4, 9)),
+        # No earliest time: Friday 7 AM.
+        (datetime(2026, 12, 5, 7), 24, None, datetime(2026, 12, 4, 7)),
+        # 9 AM would be after sign-ups close at 6:30, so 5 AM stands.
+        (datetime(2026, 12, 5, 7), 2, 540, datetime(2026, 12, 5, 5)),
+        # Across the spring clock change: 9 AM on each side of it.
+        (datetime(2026, 3, 8, 7), 24, 540, datetime(2026, 3, 7, 9)),
+        (datetime(2026, 3, 9, 7), 24, 540, datetime(2026, 3, 8, 9)),
+        # 0 hours: post right away.
+        (datetime(2026, 12, 5, 7), 0, 540, None),
+    ],
+)
+def test_events_post_hours_before_the_start_but_not_too_early_in_the_day(
+    starts: datetime, hours: int, earliest: int | None, posts: datetime | None
+) -> None:
+    due = post_time(_starting(starts), _settings(hours, earliest), EASTERN)
+
+    assert _eastern(due) == posts
+
+
+def test_post_times_are_read_as_24_hour_clock_times() -> None:
+    assert parse_clock(" 09:00 ") == 540
+    assert parse_clock("21:30") == 1290
+    assert show_clock(540) == "09:00"
+    with pytest.raises(EventInputError, match="like 09:00"):
+        parse_clock("9am")
 
 
 EASTERN = ZoneInfo("America/New_York")
