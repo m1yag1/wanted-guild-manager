@@ -5,7 +5,8 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
+from advanced_alchemy.filters import LimitOffset
+from advanced_alchemy.service import OffsetPagination, SQLAlchemyAsyncRepositoryService
 from attrs import frozen
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -155,6 +156,15 @@ class EventService(SQLAlchemyAsyncRepositoryService[Event, EventRepository]):
     ) -> list[Event]:
         """Events in a server that have not started, soonest first."""
         return await self.repository.upcoming(guild_id, now, cancelled=cancelled)
+
+    async def upcoming_page(
+        self, guild_id: str, now: datetime, page: LimitOffset
+    ) -> OffsetPagination[Event]:
+        """One page of the server's upcoming, not cancelled events, soonest first."""
+        events, total = await self.repository.upcoming_page(guild_id, now, page)
+        return OffsetPagination(
+            items=events, limit=page.limit, offset=page.offset, total=total
+        )
 
     async def due_to_lock(self, now: datetime) -> list[Event]:
         """Posted events whose sign-ups have closed but whose post still has buttons."""

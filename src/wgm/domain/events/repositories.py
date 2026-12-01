@@ -7,8 +7,9 @@ repository pattern.
 from datetime import datetime
 from uuid import UUID
 
+from advanced_alchemy.filters import LimitOffset
 from advanced_alchemy.repository import SQLAlchemyAsyncRepository
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 
 from wgm.db.models import (
     Event,
@@ -19,6 +20,20 @@ from wgm.db.models import (
     Signup,
     SignupChange,
 )
+
+
+def _upcoming(
+    guild_id: str, now: datetime, *, cancelled: bool
+) -> list[ColumnElement[bool]]:
+    """Events in a server that have not started and aren't deleted."""
+    where = [
+        Event.guild_id == guild_id,
+        Event.starts_at > now,
+        Event.deleted_at.is_(None),
+    ]
+    if not cancelled:
+        where.append(Event.cancelled_at.is_(None))
+    return where
 
 
 class EventRepository(SQLAlchemyAsyncRepository[Event]):
@@ -33,18 +48,21 @@ class EventRepository(SQLAlchemyAsyncRepository[Event]):
 
         Deleted events are never included, and cancelled ones only on request.
         """
-        statement = (
-            select(Event)
-            .where(
-                Event.guild_id == guild_id,
-                Event.starts_at > now,
-                Event.deleted_at.is_(None),
-            )
-            .order_by(Event.starts_at)
+        statement = select(Event).where(*_upcoming(guild_id, now, cancelled=cancelled))
+        return list(await self.session.scalars(statement.order_by(Event.starts_at)))
+
+    async def upcoming_page(
+        self, guild_id: str, now: datetime, page: LimitOffset
+    ) -> tuple[list[Event], int]:
+        """One page of the server's upcoming, not cancelled events, soonest
+        first, and how many there are in all."""
+        return await self.get_many_and_count(
+            *_upcoming(guild_id, now, cancelled=False),
+            page,
+            order_by=[Event.starts_at.asc(), Event.id.asc()],
+            # A window count is 0 for a page past the end; count separately.
+            count_with_window_function=False,
         )
-        if not cancelled:
-            statement = statement.where(Event.cancelled_at.is_(None))
-        return list(await self.session.scalars(statement))
 
     async def due_to_lock(self, now: datetime) -> list[Event]:
         """Posted events whose sign-ups have closed but whose post still has buttons."""
