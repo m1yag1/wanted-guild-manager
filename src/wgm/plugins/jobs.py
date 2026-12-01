@@ -6,6 +6,7 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import NoReturn
 
+from wgm.lib.timing import timed
 from wgm.plugins.spec import Job, JobContext
 
 logger = logging.getLogger(__name__)
@@ -21,7 +22,8 @@ async def repeat(job: Job, ctx: JobContext, sleep: Sleep = asyncio.sleep) -> NoR
     while True:
         await sleep(job.seconds)
         try:
-            await job.run(ctx)
+            with timed("job", job.name):
+                await job.run(ctx)
         except Exception:
             logger.exception("Background job %s failed", job.name)
 

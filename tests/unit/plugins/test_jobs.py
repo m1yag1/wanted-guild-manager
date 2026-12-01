@@ -1,6 +1,7 @@
 """Plugin background jobs: repeating, surviving failures, stopping. No real sleeps."""
 
 import asyncio
+import logging
 
 import httpx
 import pytest
@@ -39,6 +40,7 @@ async def ctx() -> JobContext:
 async def test_a_job_waits_then_runs_and_survives_a_failure(
     ctx: JobContext, caplog: pytest.LogCaptureFixture
 ) -> None:
+    caplog.set_level(logging.INFO, logger="wgm.timing")
     runs: list[int] = []
 
     async def run(job_ctx: JobContext) -> None:
@@ -53,6 +55,9 @@ async def test_a_job_waits_then_runs_and_survives_a_failure(
     assert ticks.waits == [60, 60, 60, 60]
     assert runs == [0, 1, 2]
     assert "Background job count failed" in caplog.text
+    timings = [r.getMessage() for r in caplog.records if r.name == "wgm.timing"]
+    assert timings[0].startswith('timing kind=job name="count" status=error ms=')
+    assert timings[1].startswith('timing kind=job name="count" status=ok ms=')
 
 
 @pytest.mark.anyio

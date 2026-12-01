@@ -1,5 +1,7 @@
 """/wgm commands end to end: signed request in, reply out, database and fake API."""
 
+import logging
+import re
 from typing import Any
 
 import pytest
@@ -10,6 +12,7 @@ from tests.fixtures.discord import (
     GUILD_ID,
     MANAGE_SERVER,
     LoadPayload,
+    MakeButton,
     MakeCommand,
     post_buttons,
     post_words,
@@ -238,6 +241,26 @@ async def test_a_reply_discord_refuses_becomes_a_polite_one(
     reply = await interact(wgm_command("event list"))
 
     assert _content(reply) == "Something went wrong. Please try again."
+
+
+@pytest.mark.anyio
+async def test_commands_and_buttons_log_how_long_they_took(
+    interact: Interact,
+    wgm_command: MakeCommand,
+    wgm_button: MakeButton,
+    roles: FakeDiscordApi,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger="wgm.timing")
+
+    await interact(wgm_command("event list"))
+    await interact(wgm_button("nope:1"))
+
+    timings = [r.getMessage() for r in caplog.records if r.name == "wgm.timing"]
+    assert re.fullmatch(
+        r'timing kind=command name="event list" status=ok ms=\d+', timings[0]
+    )
+    assert re.fullmatch(r'timing kind=button name="nope" status=ok ms=\d+', timings[1])
 
 
 @pytest.mark.anyio
