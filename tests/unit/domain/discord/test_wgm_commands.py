@@ -19,6 +19,9 @@ from wgm.lib.settings import Settings
 
 ROLES = f"GET /guilds/{GUILD_ID}/roles"
 CREATE_ROLE = f"POST /guilds/{GUILD_ID}/roles"
+ORIGINAL = (
+    "PATCH /webhooks/1310000000000000000/fake-interaction-token/messages/@original"
+)
 EVENT = {"title": "Siege night", "type": "Siege", "date": "2099-12-05", "time": "20:00"}
 
 
@@ -218,6 +221,21 @@ async def test_unexpected_errors_become_a_polite_reply(
     discord_api.responses[ROLES] = (403, {"message": "Missing Access", "code": 50001})
 
     reply = await interact(wgm_command("help"))
+
+    assert _content(reply) == "Something went wrong. Please try again."
+
+
+@pytest.mark.anyio
+async def test_a_reply_discord_refuses_becomes_a_polite_one(
+    interact: Interact, wgm_command: MakeCommand, discord_api: FakeDiscordApi
+) -> None:
+    # Such as a reply over Discord's 2,000 characters.
+    discord_api.responses[ORIGINAL] = [
+        (400, {"message": "Invalid Form Body", "code": 50035}),
+        (200, {}),
+    ]
+
+    reply = await interact(wgm_command("event list"))
 
     assert _content(reply) == "Something went wrong. Please try again."
 

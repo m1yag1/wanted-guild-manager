@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 import msgspec
 from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 
-from wgm.domain.discord.client import DiscordClient
+from wgm.domain.discord.client import DiscordApiError, DiscordClient
 from wgm.domain.discord.commands import run_command
 from wgm.domain.discord.context import CommandContext, private_reply
 from wgm.domain.discord.schemas import (
@@ -22,6 +22,8 @@ from wgm.lib.settings import Settings
 from wgm.plugins import Plugins
 
 logger = logging.getLogger(__name__)
+
+SOMETHING_WRONG = "Something went wrong. Please try again."
 
 
 async def finish_command(
@@ -49,7 +51,21 @@ async def finish_command(
         except Exception:
             logger.exception("/wgm command failed")
             await session.rollback()
-            reply = private_reply("Something went wrong. Please try again.")
+            reply = private_reply(SOMETHING_WRONG)
+    try:
+        await _edit(discord, interaction, reply)
+    except DiscordApiError:
+        # Such as a reply over Discord's size limits. Without an edit the
+        # member would see "thinking..." forever.
+        logger.exception("Discord refused the reply to a /wgm command")
+        await _edit(discord, interaction, private_reply(SOMETHING_WRONG))
+
+
+async def _edit(
+    discord: DiscordClient,
+    interaction: Interaction,
+    reply: InteractionResponse | ModalResponse,
+) -> None:
     await discord.edit_original(
         interaction.application_id, interaction.token, msgspec.to_builtins(reply.data)
     )
