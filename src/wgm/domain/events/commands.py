@@ -24,6 +24,7 @@ from wgm.domain.events.classes import WEAPONS
 from wgm.domain.events.listing import list_events
 from wgm.domain.events.posting import not_posted, post_time, waiting_line
 from wgm.domain.events.posts import update_post
+from wgm.domain.events.repeat import REPEATS, repeats_line, weekly
 from wgm.domain.events.roster import (
     BUTTON_LABELS,
     CHOICES,
@@ -63,18 +64,19 @@ async def check(ctx: CommandContext, channel_id: str) -> ChannelCheck:
 
 
 async def post_event(
-    ctx: CommandContext, event: Event, post_at: datetime | None
+    ctx: CommandContext, event: Event, post_at: datetime | None, note: str = ""
 ) -> InteractionResponse:
     """Save a new event and post it, or explain why it couldn't be posted.
 
     The post goes in the server's event channel, or where the command ran. If
     `post_at` is later than now, the event waits and the posting job puts it
-    up then, as long as the app can post in that channel.
+    up then, as long as the app can post in that channel. `note` goes at the
+    end of the reply when it's saved.
     """
     configured = (await services(ctx).guilds.for_guild(ctx.guild_id)).event_channel_id
     channel_id = configured or ctx.interaction.channel_id or ""
     if post_at is not None and post_at > ctx.now:
-        return await _save_waiting(ctx, event, channel_id, post_at)
+        return await _save_waiting(ctx, event, channel_id, post_at, note)
     event = await services(ctx).events.create(event)
     try:
         message_id = await ctx.discord.post_message(
@@ -82,6 +84,8 @@ async def post_event(
         )
     except DiscordApiError:
         await services(ctx).events.delete(event.id)
+        if event.series_id is not None:
+            await services(ctx).series.delete(event.series_id)
         report = (await check(ctx, channel_id)).report()
         return private_reply(
             f"I couldn't post in <#{channel_id}>, so the event wasn't created.\n\n"
@@ -89,11 +93,11 @@ async def post_event(
         )
     event.channel_id, event.message_id = channel_id, message_id
     await services(ctx).events.update(event)
-    return private_reply(f"Posted **{event.title}** in <#{channel_id}>.")
+    return private_reply(f"Posted **{event.title}** in <#{channel_id}>.{note}")
 
 
 async def _save_waiting(
-    ctx: CommandContext, event: Event, channel_id: str, post_at: datetime
+    ctx: CommandContext, event: Event, channel_id: str, post_at: datetime, note: str
 ) -> InteractionResponse:
     result = await check(ctx, channel_id)
     if not result.ok:
@@ -107,7 +111,7 @@ async def _save_waiting(
     return private_reply(
         f"Saved **{event.title}**. I'll post it in <#{channel_id}> <t:{stamp}:f> "
         f"(<t:{stamp}:R>). Until then it shows in `/wgm event list`, but nobody "
-        "can sign up."
+        f"can sign up.{note}"
     )
 
 
@@ -132,7 +136,11 @@ async def _create(ctx: CommandContext, values: dict[str, Any]) -> InteractionRes
         shark_fact=await services(ctx).facts.pick(),
         created_by=ctx.user_id,
     )
-    return await post_event(ctx, event, post_time(ctx).due(event))
+    note = ""
+    if values.get("repeat") == "weekly":
+        event.series = weekly(event, ctx.settings.timezone, minutes)
+        note = f"\n{repeats_line(event.series)}"
+    return await post_event(ctx, event, post_time(ctx).due(event), note)
 
 
 async def _list(ctx: CommandContext, values: dict[str, Any]) -> InteractionResponse:
@@ -509,6 +517,13 @@ SUBCOMMANDS = (
                     "description",
                     "A line under the title, like who we're fighting",
                     max_length=200,
+                )
+            ),
+            _optional(
+                choice(
+                    "repeat",
+                    "once (default), or weekly: the date and time are the first week",
+                    REPEATS,
                 )
             ),
         ],

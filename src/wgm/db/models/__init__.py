@@ -2,6 +2,7 @@
 
 from wgm.db.models.event import (
     Event,
+    EventSeries,
     EventType,
     MemberClass,
     SharkFact,
@@ -29,6 +30,7 @@ __all__ = [
     "BuilderSession",
     "DEFAULT_CLOSE_MINUTES",
     "Event",
+    "EventSeries",
     "EventType",
     "Feedback",
     "FeedbackReply",

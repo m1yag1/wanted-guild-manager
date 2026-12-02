@@ -21,6 +21,7 @@ from wgm.domain.events.posting import (
 from wgm.domain.events.remind import PREFIX as REMIND
 from wgm.domain.events.remind import SUBCOMMAND as REMIND_COMMAND
 from wgm.domain.events.remind import press as press_remind
+from wgm.domain.events.repeat import repeat_job
 from wgm.domain.events.retention import keep_days_job
 from wgm.domain.events.seed import DEV_SUBCOMMANDS
 from wgm.plugins.spec import Job, PluginConfig, SettingSpec
@@ -46,8 +47,8 @@ def _days(text: str) -> int | None:
 
 
 class EventPlugin:
-    """`/wgm event ...`, the sign-up buttons, and the post, close and keep-days
-    jobs."""
+    """`/wgm event ...`, the sign-up buttons, and the repeat, post, close and
+    keep-days jobs."""
 
     name = "event"
     settings: tuple[SettingSpec, ...] = (
@@ -101,15 +102,16 @@ class EventPlugin:
         }
 
     def jobs(self, config: PluginConfig) -> tuple[Job, ...]:
-        """Post waiting events when their time comes, lock posts as their
-        sign-ups close, and remove old ones if asked. Posting and locking share
-        `close_check_seconds`."""
+        """Make weekly events' next weeks, post waiting events when their time
+        comes, lock posts as their sign-ups close, and remove old ones if asked.
+        All but removing share `close_check_seconds`."""
         every = config["close_check_seconds"]
+        repeat = Job("make next weeks", every, repeat_job)
         lock = Job("lock closed posts", every, close_job)
         post = Job("post waiting events", every, post_job)
         if config["keep_days"] is None:
-            return (post, lock)
-        return (post, lock, Job("remove old events", HOUR, keep_days_job))
+            return (repeat, post, lock)
+        return (repeat, post, lock, Job("remove old events", HOUR, keep_days_job))
 
     async def setup(self, ctx: CommandContext) -> str | None:
         """Point to the event channel, or check it."""

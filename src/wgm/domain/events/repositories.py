@@ -13,6 +13,7 @@ from sqlalchemy import ColumnElement, func, select
 
 from wgm.db.models import (
     Event,
+    EventSeries,
     EventType,
     GuildSettings,
     MemberClass,
@@ -98,6 +99,16 @@ class EventRepository(SQLAlchemyAsyncRepository[Event]):
         )
         return list(await self.session.scalars(statement))
 
+    async def latest_in_series(self, series_id: UUID) -> Event | None:
+        """The series' latest week, even if it was cancelled or deleted."""
+        found: Event | None = await self.session.scalar(
+            select(Event)
+            .where(Event.series_id == series_id)
+            .order_by(Event.starts_at.desc())
+            .limit(1)
+        )
+        return found
+
     async def class_counts(self, guild_id: str, role: str) -> dict[str, int]:
         """How often this server's members brought each class in a role."""
         statement = (
@@ -112,6 +123,17 @@ class EventRepository(SQLAlchemyAsyncRepository[Event]):
         )
         rows = await self.session.execute(statement)
         return {str(name): int(count) for name, count in rows.all()}
+
+
+class EventSeriesRepository(SQLAlchemyAsyncRepository[EventSeries]):
+    """Weekly series: the templates repeating events are made from."""
+
+    model_type = EventSeries
+
+    async def active(self) -> list[EventSeries]:
+        """Series in any server that are still repeating."""
+        statement = select(EventSeries).where(EventSeries.stopped_at.is_(None))
+        return list(await self.session.scalars(statement))
 
 
 class SignupChangeRepository(SQLAlchemyAsyncRepository[SignupChange]):

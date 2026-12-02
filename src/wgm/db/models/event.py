@@ -1,12 +1,12 @@
 """Events and the members signed up for them."""
 
-from datetime import datetime
+from datetime import datetime, time
 from enum import StrEnum
 from uuid import UUID
 
 from advanced_alchemy.base import UUIDAuditBase
 from advanced_alchemy.types import DateTimeUTC
-from sqlalchemy import Enum, ForeignKey, String, UniqueConstraint
+from sqlalchemy import Enum, ForeignKey, String, Time, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 
@@ -60,10 +60,43 @@ class SharkFact(UUIDAuditBase):
     text: Mapped[str] = mapped_column(String(200), unique=True)
 
 
+class EventSeries(UUIDAuditBase):
+    """An event that repeats every week, such as Siege on Saturdays at 20:00.
+
+    It's a template: each week is a normal `Event` made from it, one week at a
+    time, by the event plugin's repeat job (ADR 0022).
+    """
+
+    __tablename__ = "event_series"
+
+    guild_id: Mapped[str] = mapped_column(String(32), index=True)
+    title: Mapped[str] = mapped_column(String(100))
+    event_type_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("event_type.id", ondelete="SET NULL"), default=None
+    )
+    event_type: Mapped[EventType | None] = relationship(lazy="selectin")
+    description: Mapped[str | None] = mapped_column(String(200), default=None)
+    weekday: Mapped[int] = mapped_column()
+    """0 is Monday, as in `date.weekday()`."""
+    start_time: Mapped[time] = mapped_column(Time())
+    """The wall-clock start in `timezone`, so 20:00 stays 20:00 across DST."""
+    timezone: Mapped[str] = mapped_column(String(64))
+    """The zone times were entered in when it was made, such as America/New_York."""
+    close_minutes: Mapped[int] = mapped_column()
+    """Sign-ups close this many minutes before each week starts."""
+    created_by: Mapped[str] = mapped_column(String(32))
+    """Discord user ID of the admin who made it."""
+    stopped_at: Mapped[datetime | None] = mapped_column(
+        DateTimeUTC(timezone=True), default=None
+    )
+    """When it stopped repeating. Empty while new weeks are still made."""
+
+
 class Event(UUIDAuditBase):
     """A PvX event in one Discord server."""
 
     __tablename__ = "event"
+    __table_args__ = (UniqueConstraint("series_id", "starts_at"),)
 
     guild_id: Mapped[str] = mapped_column(String(32), index=True)
     """Discord server the event belongs to."""
@@ -130,6 +163,11 @@ class Event(UUIDAuditBase):
     """When an admin DMed the members who hadn't answered. Once per event."""
     reminded_by: Mapped[str | None] = mapped_column(String(32), default=None)
     """Discord user ID of the admin who sent the reminders."""
+    series_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("event_series.id", ondelete="SET NULL"), default=None
+    )
+    series: Mapped[EventSeries | None] = relationship(lazy="selectin")
+    """The weekly series this is one week of, if it repeats."""
 
     @property
     def type_name(self) -> str:
