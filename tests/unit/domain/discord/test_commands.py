@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from wgm.domain.discord.commands import selected, wgm_command
+from wgm.domain.discord.commands import MAX_CHOICES, choices, selected, wgm_command
 from wgm.domain.discord.schemas import InteractionOption
 from wgm.domain.events.commands import SUBCOMMANDS
 from wgm.domain.events.plugin import EventPlugin
@@ -87,3 +87,13 @@ def test_malformed_dates_and_times(day: str, clock: str) -> None:
 def test_past_times_are_refused() -> None:
     with pytest.raises(EventInputError, match="already passed"):
         parse_start("2026-11-01", "20:00", EASTERN, NOW)
+
+
+def test_suggestions_are_capped_and_long_repeats_stay_short() -> None:
+    long = "x" * 120
+    made = choices([(long, "1"), (long, "2")] + [(str(n), str(n)) for n in range(30)])
+
+    assert len(made) == MAX_CHOICES
+    assert made[0].name == "x" * 100
+    assert made[1].name == "x" * 96 + " (2)"
+    assert made[1].value == "2"
