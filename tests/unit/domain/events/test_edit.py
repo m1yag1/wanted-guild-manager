@@ -85,6 +85,24 @@ async def test_the_event_picker_suggests_upcoming_events_by_title(
 
 
 @pytest.mark.anyio
+async def test_events_with_the_same_title_and_time_are_numbered(
+    interact: Interact, wgm_command: MakeCommand, event_id: str
+) -> None:
+    """Discord fails to load suggestions when two share a name, as smoke
+    runs' twin "Busy roster · smoke 13:25" events did."""
+    await interact(wgm_command("event create", **ADMIN, **EVENT))
+    await interact(wgm_command("event create", **ADMIN, **EVENT))
+
+    picker = await interact(_typing(wgm_command("event delete", event=""), "event"))
+
+    assert [c["name"] for c in picker["data"]["choices"]] == [
+        "Siege night · Sat Dec 5, 8:00 PM",
+        "Siege night · Sat Dec 5, 8:00 PM (2)",
+        "Siege night · Sat Dec 5, 8:00 PM (3)",
+    ]
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize(
     "command",
     [

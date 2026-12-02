@@ -204,9 +204,30 @@ async def suggest(ctx: CommandContext) -> AutocompleteResponse:
     pairs: list[tuple[str, str]] = []
     if sub and sub.suggest and focused and ctx.interaction.guild_id:
         pairs = await sub.suggest(ctx, focused.name, str(focused.value or ""))
-    return AutocompleteResponse(
-        ChoicesData([Choice(name[:100], value) for name, value in pairs[:MAX_CHOICES]])
-    )
+    return AutocompleteResponse(ChoicesData(choices(pairs)))
+
+
+MAX_NAME = 100
+"""Discord's longest suggestion name."""
+
+
+def choices(pairs: list[tuple[str, str]]) -> list[Choice]:
+    """At most 25 suggestions, each name short enough and unique.
+
+    Discord fails to load the whole list ("Loading options failed") if two
+    share a name, so repeats are numbered: "Raid · Sat 8:00 PM (2)".
+    """
+    seen: set[str] = set()
+    result: list[Choice] = []
+    for name, value in pairs[:MAX_CHOICES]:
+        unique, number = name[:MAX_NAME], 1
+        while unique in seen:
+            number += 1
+            suffix = f" ({number})"
+            unique = name[: MAX_NAME - len(suffix)] + suffix
+        seen.add(unique)
+        result.append(Choice(unique, value))
+    return result
 
 
 async def press_button(ctx: CommandContext) -> InteractionResponse | ModalResponse:
