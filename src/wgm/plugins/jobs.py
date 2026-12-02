@@ -15,17 +15,24 @@ Sleep = Callable[[float], Awaitable[object]]
 
 
 async def repeat(job: Job, ctx: JobContext, sleep: Sleep = asyncio.sleep) -> NoReturn:
-    """Run `job` every `job.seconds`, starting after the first wait.
+    """Run `job` every `job.seconds`, starting after the first wait, or at
+    once if it runs `at_start`.
 
     A failed run is logged and the job carries on at its next interval.
     """
+    if job.at_start:
+        await _run(job, ctx)
     while True:
         await sleep(job.seconds)
-        try:
-            with timed("job", job.name):
-                await job.run(ctx)
-        except Exception:
-            logger.exception("Background job %s failed", job.name)
+        await _run(job, ctx)
+
+
+async def _run(job: Job, ctx: JobContext) -> None:
+    try:
+        with timed("job", job.name):
+            await job.run(ctx)
+    except Exception:
+        logger.exception("Background job %s failed", job.name)
 
 
 @contextlib.asynccontextmanager

@@ -22,7 +22,7 @@ from wgm.domain.events.remind import PREFIX as REMIND
 from wgm.domain.events.remind import SUBCOMMAND as REMIND_COMMAND
 from wgm.domain.events.remind import press as press_remind
 from wgm.domain.events.repeat import repeat_job
-from wgm.domain.events.retention import keep_days_job
+from wgm.domain.events.retention import keep_hours_job
 from wgm.domain.events.seed import DEV_SUBCOMMANDS
 from wgm.plugins.spec import Job, PluginConfig, SettingSpec
 
@@ -36,14 +36,14 @@ def _seconds(text: str) -> float:
     return seconds
 
 
-def _days(text: str) -> int | None:
+def _keep_hours(text: str) -> int | None:
     """Empty keeps events forever."""
     if text == "":
         return None
-    days = int(text)
-    if days <= 0:
+    hours = int(text)
+    if hours <= 0:
         raise ValueError(text)
-    return days
+    return hours
 
 
 class EventPlugin:
@@ -59,11 +59,11 @@ class EventPlugin:
             parse=_seconds,
         ),
         SettingSpec(
-            "keep_days",
-            "how many days after it starts to remove an event's post, such as 1;"
+            "keep_hours",
+            "how many hours after it starts to remove an event's post, such as 1;"
             " empty keeps events forever",
             default="",
-            parse=_days,
+            parse=_keep_hours,
         ),
         SettingSpec(
             "post_hours",
@@ -109,9 +109,10 @@ class EventPlugin:
         repeat = Job("make next weeks", every, repeat_job)
         lock = Job("lock closed posts", every, close_job)
         post = Job("post waiting events", every, post_job)
-        if config["keep_days"] is None:
+        if config["keep_hours"] is None:
             return (repeat, post, lock)
-        return (repeat, post, lock, Job("remove old events", HOUR, keep_days_job))
+        remove = Job("remove old events", HOUR, keep_hours_job, at_start=True)
+        return (repeat, post, lock, remove)
 
     async def setup(self, ctx: CommandContext) -> str | None:
         """Point to the event channel, or check it."""

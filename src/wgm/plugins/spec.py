@@ -48,6 +48,8 @@ class Job:
     name: str
     seconds: float
     run: Callable[[JobContext], Awaitable[object]]
+    at_start: bool = False
+    """Also run once as the app starts, so restarts don't put it off."""
 
 
 class WgmPlugin(Protocol):

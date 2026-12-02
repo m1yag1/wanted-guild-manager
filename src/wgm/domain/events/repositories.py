@@ -9,7 +9,7 @@ from uuid import UUID
 
 from advanced_alchemy.filters import LimitOffset
 from advanced_alchemy.repository import SQLAlchemyAsyncRepository
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 
 from wgm.db.models import (
     Event,
@@ -92,10 +92,19 @@ class EventRepository(SQLAlchemyAsyncRepository[Event]):
         )
         return list(await self.session.scalars(statement))
 
-    async def started_before(self, cutoff: datetime) -> list[Event]:
-        """Events in any server that started before `cutoff` and aren't deleted."""
-        statement = select(Event).where(
-            Event.starts_at < cutoff, Event.deleted_at.is_(None)
+    async def past_keep(self, cutoff: datetime, test_type: str) -> list[Event]:
+        """Events in any server that aren't deleted and started before `cutoff`,
+        or, for test events, were made before it."""
+        statement = (
+            select(Event)
+            .outerjoin(EventType, Event.event_type_id == EventType.id)
+            .where(
+                Event.deleted_at.is_(None),
+                or_(
+                    Event.starts_at < cutoff,
+                    and_(EventType.name == test_type, Event.created_at < cutoff),
+                ),
+            )
         )
         return list(await self.session.scalars(statement))
 
