@@ -176,9 +176,9 @@ class EventService(SQLAlchemyAsyncRepositoryService[Event, EventRepository]):
         """Waiting events whose post time has come, soonest start first."""
         return await self.repository.due_to_post(now)
 
-    async def started_before(self, cutoff: datetime) -> list[Event]:
-        """Events that started before `cutoff` and aren't deleted, in any server."""
-        return await self.repository.started_before(cutoff)
+    async def past_keep(self, cutoff: datetime, test_type: str) -> list[Event]:
+        """Events to remove: started before `cutoff`, or test events made before it."""
+        return await self.repository.past_keep(cutoff, test_type)
 
     async def class_counts(self, guild_id: str, role: str) -> dict[str, int]:
         """How often this server's members brought each class in a role."""

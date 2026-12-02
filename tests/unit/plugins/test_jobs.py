@@ -61,6 +61,20 @@ async def test_a_job_waits_then_runs_and_survives_a_failure(
 
 
 @pytest.mark.anyio
+async def test_a_job_can_also_run_as_the_app_starts(ctx: JobContext) -> None:
+    runs: list[int] = []
+
+    async def run(job_ctx: JobContext) -> None:
+        runs.append(len(ticks.waits))
+
+    ticks = Ticks(limit=1)
+    with pytest.raises(asyncio.CancelledError):
+        await repeat(Job("clean", 3600, run, at_start=True), ctx, ticks)
+
+    assert runs == [0, 1]  # once before any wait, then after each
+
+
+@pytest.mark.anyio
 async def test_jobs_run_side_by_side_and_stop_with_the_block(ctx: JobContext) -> None:
     started: list[str] = []
     stopped = asyncio.Event()

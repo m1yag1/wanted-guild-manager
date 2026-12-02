@@ -9,8 +9,9 @@ Every staging deploy runs the smoke tests, and each run seeds test events. Their
 
 ## Decision
 
-* **One setting, `WGM_EVENT_KEEP_DAYS`.** Unset keeps events forever. That's the production default for now. Staging uses 1.
-* **An hourly job in the event plugin.** It finds events that started more than that many days ago and aren't deleted yet, including cancelled ones.
+* **One setting, `WGM_EVENT_KEEP_HOURS`.** Unset keeps events forever. That's the production default for now. Staging uses 1.
+* **A job in the event plugin, at start and then hourly.** It finds events that started more than that many hours ago and aren't deleted yet, including cancelled ones. Running at start means frequent deploys can't put it off.
+* **Test events count from when they were made.** Events from `/wgm event seed` (dev mode only, type Test) start in the future, so counting from the start would keep smoke posts for a day or more.
 * **The post is removed, the row is soft deleted.** The job deletes the Discord post and sets `deleted_at`, like `/wgm event delete`. Sign ups, history and statics stay. An empty `deleted_by` means the app removed it, not an admin.
 * **Failures retry.** A post that's already gone counts as removed. Any other Discord error leaves the event for the next run.
 

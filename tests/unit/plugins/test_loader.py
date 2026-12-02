@@ -98,7 +98,7 @@ def test_events_are_on_by_default() -> None:
     assert plugins.config == {
         "event": {
             "close_check_seconds": 60.0,
-            "keep_days": None,
+            "keep_hours": None,
             "post_hours": 24,
             "post_earliest": time(9, 0),
         },
