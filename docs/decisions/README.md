@@ -21,3 +21,4 @@
 * [ADR-0019](0019-release-to-production-by-merging-a-release-pull-request.md) - Release To Production By Merging A Release Pull Request - proposed
 * [ADR-0020](0020-remove-old-event-posts-and-soft-delete-the-events.md) - Remove Old Event Posts And Soft Delete The Events - proposed
 * [ADR-0021](0021-post-events-a-set-time-before-they-start.md) - Post Events A Set Time Before They Start - proposed
+* [ADR-0022](0022-repeat-events-weekly-one-week-at-a-time.md) - Repeat Events Weekly One Week At A Time - proposed

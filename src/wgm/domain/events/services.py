@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from wgm.db.models import (
     DEFAULT_CLOSE_MINUTES,
     Event,
+    EventSeries,
     EventType,
     GuildSettings,
     MemberClass,
@@ -24,6 +25,7 @@ from wgm.db.models import (
 )
 from wgm.domain.events.repositories import (
     EventRepository,
+    EventSeriesRepository,
     EventTypeRepository,
     GuildSettingsRepository,
     MemberClassRepository,
@@ -181,6 +183,10 @@ class EventService(SQLAlchemyAsyncRepositoryService[Event, EventRepository]):
     async def class_counts(self, guild_id: str, role: str) -> dict[str, int]:
         """How often this server's members brought each class in a role."""
         return await self.repository.class_counts(guild_id, role)
+
+    async def latest_in_series(self, series: EventSeries) -> Event | None:
+        """The series' latest week, even if it was cancelled or deleted."""
+        return await self.repository.latest_in_series(series.id)
 
     async def find(self, event_id: UUID) -> Event | None:
         """An event by ID, with its sign ups. Deleted events aren't found."""
@@ -444,6 +450,18 @@ class SharkFactService(
         return await self.repository.random()
 
 
+class EventSeriesService(
+    SQLAlchemyAsyncRepositoryService[EventSeries, EventSeriesRepository]
+):
+    """Weekly series. Each week is a normal event made from one (ADR 0022)."""
+
+    repository_type = EventSeriesRepository
+
+    async def active(self) -> list[EventSeries]:
+        """Series in any server that are still repeating."""
+        return await self.repository.active()
+
+
 class EventServices:
     """The event plugin's services, sharing one database session.
 
@@ -457,3 +475,4 @@ class EventServices:
         self.types = EventTypeService(session=session)
         self.guilds = GuildSettingsService(session=session)
         self.facts = SharkFactService(session=session)
+        self.series = EventSeriesService(session=session)
