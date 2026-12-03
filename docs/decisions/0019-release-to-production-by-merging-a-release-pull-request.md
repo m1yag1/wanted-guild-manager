@@ -9,7 +9,7 @@ Production shares the droplet with staging (ADR 0007) and the version comes from
 
 ## Decision
 
-* **Release pull request.** `inv release.start` bumps the version with git-cliff from the Conventional Commits since the last tag (`--version` overrides it), writes `CHANGELOG.md`, and opens a `chore(release): vX.Y.Z` pull request from a `release/vX.Y.Z` branch. The changelog is reviewed in that pull request.
+* **Release pull request.** `inv release.start` bumps the version with git-cliff from the Conventional Commits since the last tag (`--version` overrides it), adds that release to the top of `CHANGELOG.md` (earlier entries are left as written), and opens a `chore(release): vX.Y.Z` pull request from a `release/vX.Y.Z` branch. The changelog is reviewed in that pull request.
 * **Merging it releases it.** The merge deploys staging as usual. When the staging deploy and smoke tests pass on a release commit on main, Deploy staging tags it `vX.Y.Z` and starts Deploy production on that tag. A tag pushed with the workflow token doesn't start workflows, but a dispatch does.
 * **The tag is what deploys.** Deploy production runs on `v*` tags, whether dispatched by staging, pushed by hand or started from the Actions tab, and the GitHub `production` environment only accepts `v*` tags.
 * **Deploy production**:
