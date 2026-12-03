@@ -29,7 +29,7 @@ dev = [
     "ansible-lint>=26.11.1",
     "anyio>=4.16.0",
     "dark-madr",
-    "git-cliff==2.12.0",
+    "git-cliff==2.14.2",
     "invoke>=3.0.3",
     "mypy",
     "pre-commit>=4.7.0",
