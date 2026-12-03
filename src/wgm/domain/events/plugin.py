@@ -102,7 +102,7 @@ class EventPlugin:
         }
 
     def jobs(self, config: PluginConfig) -> tuple[Job, ...]:
-        """Make weekly events' next weeks, post waiting events when their time
+        """Make repeating events' next weeks, post waiting events when their time
         comes, lock posts as their sign-ups close, and remove old ones if asked.
         All but removing share `close_check_seconds`."""
         every = config["close_check_seconds"]
