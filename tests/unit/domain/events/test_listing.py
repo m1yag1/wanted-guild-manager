@@ -93,7 +93,7 @@ async def test_one_page_has_no_page_line_or_buttons(
     reply = await interact(wgm_command("event list"))
 
     assert reply["data"]["flags"] == 64
-    assert _content(reply).startswith("**Siege 1**")
+    assert _content(reply).startswith("**1.** **Siege 1**")
     assert "Siege 5" in _content(reply)
     assert "Page" not in _content(reply)
     assert _nav(reply) == []
@@ -121,11 +121,37 @@ async def test_many_events_come_a_page_at_a_time(
     assert after["disabled"] is False
     assert second["type"] == 7  # replaces the private reply
     assert _content(second).startswith("**Page 2 of 3**")
-    assert "Siege 6" in _content(second)
+    assert "**6.** **Siege 6**" in _content(second)  # numbers carry on
     assert _content(last).startswith("**Page 3 of 3**")
-    assert "Siege 12" in _content(last)
+    assert "**12.** **Siege 12**" in _content(last)
     assert _nav(last)[1]["disabled"] is True
     assert _content(back).startswith("**Page 2 of 3**")
+
+
+def _statics_labels(reply: dict[str, Any]) -> list[str]:
+    rows = reply["data"].get("components") or []
+    return [
+        b["label"]
+        for row in rows
+        for b in row["components"]
+        if b["custom_id"].startswith("static:")
+    ]
+
+
+@pytest.mark.anyio
+async def test_build_statics_buttons_match_the_page_numbers(
+    interact: Interact,
+    wgm_command: MakeCommand,
+    wgm_button: MakeButton,
+    db_config: SQLAlchemyAsyncConfig,
+) -> None:
+    await _add_events(db_config, 7)
+
+    first = await interact(wgm_command("event list", roles=(ADMIN_ROLE_ID,)))
+    second = await interact(_admin(wgm_button(_nav(first)[1]["custom_id"])))
+
+    assert _statics_labels(first) == [f"{n} · Build statics" for n in range(1, 6)]
+    assert _statics_labels(second) == ["6 · Build statics", "7 · Build statics"]
 
 
 @pytest.mark.anyio

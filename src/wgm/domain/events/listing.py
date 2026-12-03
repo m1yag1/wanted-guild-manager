@@ -44,13 +44,14 @@ def fit(line: str, room: int) -> str:
     return line[: room - 1].rsplit(", ", 1)[0] + "…"
 
 
-def block(event: Event, ctx: CommandContext, *, admin: bool) -> str:
-    """One event: heading, when it posts or closes, the tally, and for admins
-    the reasons for not attending, shortened to fit the event's room."""
+def block(event: Event, number: int, ctx: CommandContext, *, admin: bool) -> str:
+    """One event: its number in the list, heading, when it posts or closes, the
+    tally, and for admins the reasons for not attending, shortened to fit the
+    event's room."""
     status = (
         waiting_line(event, ctx.now) if event.waiting else closing_line(event, ctx.now)
     )
-    text = "\n".join((heading(event), status, tally(event)))
+    text = "\n".join((f"**{number}.** {heading(event)}", status, tally(event)))
     absent = reasons(event) if admin else ""
     room = BLOCK_ROOM - len(text) - 1
     return f"{text}\n{fit(absent, room)}" if absent else text
@@ -103,11 +104,13 @@ async def page_message(ctx: CommandContext, page: int) -> MessageData:
     result = await _read(ctx, page)
     if not result.items:
         return MessageData(content="No upcoming events.", components=[])
-    events = list(result.items)
+    # Numbers carry on across pages, and the page's buttons use the same ones.
+    numbered = list(enumerate(result.items, start=result.offset + 1))
     admin = await ctx.may((ADMIN_ROLE,))
     number, pages = result.offset // PER_PAGE, _pages(result)
-    text = "\n\n".join(block(event, ctx, admin=admin) for event in events)
-    rows = build_buttons(events) if admin and "static" in ctx.plugins.names else []
+    text = "\n\n".join(block(event, n, ctx, admin=admin) for n, event in numbered)
+    statics = admin and "static" in ctx.plugins.names
+    rows = build_buttons(numbered) if statics else []
     if pages > 1:
         header = f"**Page {number + 1} of {pages}** · {result.total} upcoming events"
         text = f"{header}\n\n{text}"
