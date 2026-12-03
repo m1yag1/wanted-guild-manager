@@ -51,7 +51,13 @@ def test_opens_the_release_pull_request(
         ["commit", "--message", "chore(release): v0.3.0"],
         ["push", "--set-upstream", "origin", "release/v0.3.0"],
     ]
-    assert ["--tag", "v0.3.0", "--output", str(changelog)] in cliff.args()
+    assert [
+        "--unreleased",
+        "--tag",
+        "v0.3.0",
+        "--prepend",
+        str(changelog),
+    ] in cliff.args()
     assert hub.args() == [
         [
             "pr", "create", "--base", "main", "--head", "release/v0.3.0",

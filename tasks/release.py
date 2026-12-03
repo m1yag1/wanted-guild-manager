@@ -1,6 +1,6 @@
 """Start a release (ADR 0019).
 
-`inv release.start` bumps the version, writes CHANGELOG.md and opens a
+`inv release.start` bumps the version, adds it to CHANGELOG.md and opens a
 `chore(release): vX.Y.Z` pull request from a `release/vX.Y.Z` branch. Merging it
 deploys staging as usual; once that passes, Deploy staging tags the commit and
 starts Deploy production on the tag.
@@ -51,7 +51,8 @@ def start(
     branch = f"release/{version}"
     title = f"chore(release): {version}"
     shell.run([git, "switch", "--create", branch, "origin/main"])
-    shell.run([cliff, "--tag", version, "--output", str(changelog)])
+    # Prepend only this release, so earlier entries stay as they were written.
+    shell.run([cliff, "--unreleased", "--tag", version, "--prepend", str(changelog)])
     notes = shell.run([cliff, "--tag", version, "--unreleased", "--strip", "all"])
     shell.run([git, "add", str(changelog)])
     shell.run([git, "commit", "--message", title])
