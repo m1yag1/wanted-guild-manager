@@ -18,16 +18,20 @@ def uses_statics(event: Event) -> bool:
     return event.event_type is None or event.event_type.statics
 
 
-def build_buttons(events: list[Event]) -> list[dict[str, Any]]:
-    """Rows of Build statics buttons for /wgm event list, up to 25 events."""
+def build_buttons(numbered: list[tuple[int, Event]]) -> list[dict[str, Any]]:
+    """Rows of Build statics buttons for /wgm event list, up to 25 events.
+
+    Each is labelled with the event's number in the list, such as
+    "3 · Build statics", so events with the same title can be told apart.
+    """
     buttons = [
         {
             "type": BUTTON,
             "style": SECONDARY,
-            "label": f"Build statics · {event.title}"[:80],
+            "label": f"{number} · Build statics",
             "custom_id": f"{PREFIX}:{event.id}",
         }
-        for event in events
+        for number, event in numbered
         if uses_statics(event)
     ][:25]
     return [

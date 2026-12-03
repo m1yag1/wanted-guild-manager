@@ -101,7 +101,7 @@ async def test_admins_post_events_and_everyone_can_list_them(
     assert post_buttons(post)[0]["label"] == "Healer"
     assert post["allowed_mentions"] == {"parse": []}
     assert _private(listed)
-    assert _content(listed).startswith("**Siege night** · Siege\n<t:")
+    assert _content(listed).startswith("**1.** **Siege night** · Siege\n<t:")
     assert _content(listed).endswith("Attending 0 · Tentative 0 · Not attending 0")
 
 

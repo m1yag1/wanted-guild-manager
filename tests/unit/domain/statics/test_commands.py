@@ -190,16 +190,33 @@ async def test_event_list_offers_admins_build_buttons(
     api: FakeDiscordApi,
 ) -> None:
     siege = await _event(interact, wgm_command, api, **SIEGE)
-    await _event(interact, wgm_command, api, **GUILD_RAID)
+    await _event(interact, wgm_command, api, **{**GUILD_RAID, "date": "2099-12-06"})
 
     admin_list = await interact(wgm_command("event list", **ADMIN))
     member_list = await interact(wgm_command("event list"))
     pressed = await interact(wgm_button(f"static:{siege}"))
 
-    assert [b["label"] for b in _buttons(admin_list)] == ["Build statics · Siege night"]
+    assert [b["label"] for b in _buttons(admin_list)] == ["1 · Build statics"]
     assert _buttons(admin_list)[0]["custom_id"] == f"static:{siege}"
     assert not _buttons(member_list)
     assert _content(pressed).startswith("You need the wgm-admin role")
+
+
+@pytest.mark.anyio
+async def test_events_with_the_same_title_get_numbered_buttons(
+    interact: Interact, wgm_command: MakeCommand, api: FakeDiscordApi
+) -> None:
+    first = await _event(interact, wgm_command, api, **SIEGE)
+    second = await _event(interact, wgm_command, api, **{**SIEGE, "date": "2099-12-12"})
+
+    listed = await interact(wgm_command("event list", **ADMIN))
+
+    assert "**1.** **Siege night**" in _content(listed)
+    assert "**2.** **Siege night**" in _content(listed)
+    assert [(b["label"], b["custom_id"]) for b in _buttons(listed)] == [
+        ("1 · Build statics", f"static:{first}"),
+        ("2 · Build statics", f"static:{second}"),
+    ]
 
 
 @pytest.mark.anyio
