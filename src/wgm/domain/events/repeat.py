@@ -1,4 +1,4 @@
-"""Weekly events: each series gets its next week once the latest week starts.
+"""Repeating events: each series gets its next week once the latest week starts.
 
 Only one week of a series exists at a time (ADR 0022). Each week is a normal
 event with its own sign ups; nothing carries over. Times are kept as the wall
@@ -17,12 +17,16 @@ from wgm.domain.events.services import EventServices, closing_time
 from wgm.plugins.spec import JobContext
 
 WEEK = timedelta(days=7)
-REPEATS = ("once", "weekly")
+EVERY_WEEKS = {"weekly": 1, "bi-weekly": 2}
+"""How many weeks apart each `repeat` choice is."""
+REPEATS = ("once", *EVERY_WEEKS)
 """The `repeat` choices on `/wgm event create`."""
 
 
-def weekly(event: Event, zone: ZoneInfo, close_minutes: int) -> EventSeries:
-    """A series that repeats `event` every week on its weekday and time in `zone`."""
+def repeating(
+    event: Event, zone: ZoneInfo, close_minutes: int, every_weeks: int
+) -> EventSeries:
+    """A series repeating `event` every few weeks, on its weekday and time in `zone`."""
     local = event.starts_at.astimezone(zone)
     return EventSeries(
         guild_id=event.guild_id,
@@ -30,6 +34,8 @@ def weekly(event: Event, zone: ZoneInfo, close_minutes: int) -> EventSeries:
         event_type=event.event_type,
         description=event.description,
         weekday=local.weekday(),
+        first_day=local.date(),
+        every_weeks=every_weeks,
         start_time=local.time(),
         timezone=zone.key,
         close_minutes=close_minutes,
@@ -38,25 +44,30 @@ def weekly(event: Event, zone: ZoneInfo, close_minutes: int) -> EventSeries:
 
 
 def repeats_line(series: EventSeries) -> str:
-    """Such as "It repeats every Saturday at 20:00 America/New_York."."""
+    """Such as "It repeats every 2 weeks on Sunday at 20:00 America/New_York."."""
     day = calendar.day_name[series.weekday]
-    return f"It repeats every {day} at {series.start_time:%H:%M} {series.timezone}."
+    every = day if series.every_weeks == 1 else f"{series.every_weeks} weeks on {day}"
+    return f"It repeats every {every} at {series.start_time:%H:%M} {series.timezone}."
 
 
 def next_start(series: EventSeries, latest: datetime, now: datetime) -> datetime:
-    """The start a week after `latest`, at the series' wall-clock time.
+    """The series' next scheduled start after `latest`, at its wall-clock time.
 
-    Weeks whose sign-ups would already be closed at `now`, such as while the
-    app was down, are skipped.
+    Weeks are counted from the series' first day. The next one is at least
+    half a step after `latest`, so a week moved a few days either way doesn't
+    shift the series or make an extra week. Weeks whose sign-ups would already
+    be closed at `now`, such as while the app was down, are skipped.
     """
     zone = ZoneInfo(series.timezone)
-    day = latest.astimezone(zone).date()
+    step = WEEK * series.every_weeks
+    earliest = latest.astimezone(zone).date() + timedelta(days=step.days // 2)
     close = timedelta(minutes=series.close_minutes)
+    day = series.first_day
     while True:
-        day += WEEK
         starts_at = datetime.combine(day, series.start_time, zone).astimezone(UTC)
-        if starts_at - close > now:
+        if day >= earliest and starts_at - close > now:
             return starts_at
+        day += step
 
 
 def next_week(

@@ -1,12 +1,12 @@
 """Events and the members signed up for them."""
 
-from datetime import datetime, time
+from datetime import date, datetime, time
 from enum import StrEnum
 from uuid import UUID
 
 from advanced_alchemy.base import UUIDAuditBase
 from advanced_alchemy.types import DateTimeUTC
-from sqlalchemy import Enum, ForeignKey, String, Time, UniqueConstraint
+from sqlalchemy import Date, Enum, ForeignKey, String, Time, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 
@@ -61,7 +61,8 @@ class SharkFact(UUIDAuditBase):
 
 
 class EventSeries(UUIDAuditBase):
-    """An event that repeats every week, such as Siege on Saturdays at 20:00.
+    """An event that repeats every week or every few weeks, such as Siege at 20:00
+    every other Sunday.
 
     It's a template: each week is a normal `Event` made from it, one week at a
     time, by the event plugin's repeat job (ADR 0022).
@@ -78,6 +79,10 @@ class EventSeries(UUIDAuditBase):
     description: Mapped[str | None] = mapped_column(String(200), default=None)
     weekday: Mapped[int] = mapped_column()
     """0 is Monday, as in `date.weekday()`."""
+    first_day: Mapped[date] = mapped_column(Date())
+    """The first week's day in `timezone`. Weeks are counted from it."""
+    every_weeks: Mapped[int] = mapped_column(default=1, server_default="1")
+    """1 repeats weekly, 2 every other week."""
     start_time: Mapped[time] = mapped_column(Time())
     """The wall-clock start in `timezone`, so 20:00 stays 20:00 across DST."""
     timezone: Mapped[str] = mapped_column(String(64))
@@ -167,7 +172,7 @@ class Event(UUIDAuditBase):
         ForeignKey("event_series.id", ondelete="SET NULL"), default=None
     )
     series: Mapped[EventSeries | None] = relationship(lazy="selectin")
-    """The weekly series this is one week of, if it repeats."""
+    """The series this is one week of, if it repeats."""
 
     @property
     def type_name(self) -> str:

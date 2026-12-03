@@ -135,7 +135,7 @@ class EventRepository(SQLAlchemyAsyncRepository[Event]):
 
 
 class EventSeriesRepository(SQLAlchemyAsyncRepository[EventSeries]):
-    """Weekly series: the templates repeating events are made from."""
+    """Repeating series: the templates repeating events are made from."""
 
     model_type = EventSeries
 

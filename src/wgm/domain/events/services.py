@@ -453,7 +453,7 @@ class SharkFactService(
 class EventSeriesService(
     SQLAlchemyAsyncRepositoryService[EventSeries, EventSeriesRepository]
 ):
-    """Weekly series. Each week is a normal event made from one (ADR 0022)."""
+    """Repeating series. Each week is a normal event made from one (ADR 0022)."""
 
     repository_type = EventSeriesRepository
 

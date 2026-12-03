@@ -1,6 +1,6 @@
-"""Weekly events: made with `repeat:weekly`, then one week at a time by a job."""
+"""Repeating events: made with `repeat`, then one week at a time by a job."""
 
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 import httpx
@@ -47,9 +47,15 @@ async def _rows(db_config: SQLAlchemyAsyncConfig) -> tuple[list[Event], list[Any
 
 
 async def _series(
-    db_config: SQLAlchemyAsyncConfig, *, stopped: bool = False, **latest: Any
+    db_config: SQLAlchemyAsyncConfig,
+    *,
+    stopped: bool = False,
+    first_day: date = date(2026, 10, 31),
+    every_weeks: int = 1,
+    latest_at: datetime = FIRST,
+    **latest: Any,
 ) -> None:
-    """A Saturday 20:00 series whose latest week is FIRST."""
+    """A Saturday 20:00 series that starts on FIRST's day; its latest week is FIRST."""
     async with db_config.get_session() as session:
         group = EventServices(session)
         series = await group.series.create(
@@ -58,6 +64,8 @@ async def _series(
                 title="Siege night",
                 description="Versus Ruin",
                 weekday=5,
+                first_day=first_day,
+                every_weeks=every_weeks,
                 start_time=time(20, 0),
                 timezone="America/New_York",
                 close_minutes=30,
@@ -69,7 +77,7 @@ async def _series(
             Event(
                 guild_id=GUILD_ID,
                 title="Siege night",
-                starts_at=FIRST,
+                starts_at=latest_at,
                 created_by="42",
                 channel_id="7",
                 message_id="1",
@@ -94,6 +102,7 @@ async def test_repeat_weekly_makes_a_series_with_the_first_week(
     )
     [made] = series
     assert (made.weekday, made.start_time, made.close_minutes) == (5, time(20), 45)
+    assert (made.first_day, made.every_weeks) == (date(2099, 12, 5), 1)
     assert (made.title, made.timezone, made.stopped_at) == (
         "Siege night",
         "America/New_York",
@@ -102,6 +111,21 @@ async def test_repeat_weekly_makes_a_series_with_the_first_week(
     assert made.event_type is not None
     assert made.event_type.name == "Siege"
     assert [event.series_id for event in events] == [made.id]
+
+
+@pytest.mark.anyio
+async def test_repeat_bi_weekly_makes_a_series_two_weeks_apart(
+    interact: Interact, wgm_command: MakeCommand, db_config: SQLAlchemyAsyncConfig
+) -> None:
+    reply = await interact(
+        wgm_command("event create", **ADMIN, **EVENT, repeat="bi-weekly")
+    )
+    _, [made] = await _rows(db_config)
+
+    assert _content(reply).endswith(
+        "\nIt repeats every 2 weeks on Saturday at 20:00 America/New_York."
+    )
+    assert (made.first_day, made.every_weeks) == (date(2099, 12, 5), 2)
 
 
 @pytest.mark.anyio
@@ -201,6 +225,43 @@ async def test_missed_weeks_are_skipped(
         starts,
         starts - timedelta(hours=24),
     )
+
+
+@pytest.mark.anyio
+async def test_every_2_weeks_skips_a_week(db_config: SQLAlchemyAsyncConfig) -> None:
+    await _series(db_config, every_weeks=2)
+
+    await make_next_weeks(db_config, STARTED, 24, NINE)
+    events, _ = await _rows(db_config)
+
+    assert events[-1].starts_at == SECOND + timedelta(days=7)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("days", [-2, 2])
+async def test_moving_one_week_keeps_the_series_on_its_day(
+    db_config: SQLAlchemyAsyncConfig, days: int
+) -> None:
+    """The latest week moved to Thursday or Monday: next week is still Saturday."""
+    await _series(db_config, latest_at=FIRST + timedelta(days=days))
+
+    await make_next_weeks(db_config, SECOND - timedelta(days=4), 24, NINE)
+    events, _ = await _rows(db_config)
+
+    assert events[-1].starts_at == SECOND
+
+
+@pytest.mark.anyio
+async def test_a_series_moved_a_week_later_starts_on_its_new_first_day(
+    db_config: SQLAlchemyAsyncConfig,
+) -> None:
+    """Every 2 weeks from SECOND, after FIRST became a different event."""
+    await _series(db_config, first_day=date(2026, 11, 7), every_weeks=2)
+
+    await make_next_weeks(db_config, STARTED, 24, NINE)
+    events, _ = await _rows(db_config)
+
+    assert events[-1].starts_at == SECOND
 
 
 @pytest.mark.anyio

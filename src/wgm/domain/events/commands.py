@@ -24,7 +24,7 @@ from wgm.domain.events.classes import WEAPONS
 from wgm.domain.events.listing import list_events
 from wgm.domain.events.posting import not_posted, post_time, waiting_line
 from wgm.domain.events.posts import update_post
-from wgm.domain.events.repeat import REPEATS, repeats_line, weekly
+from wgm.domain.events.repeat import EVERY_WEEKS, REPEATS, repeating, repeats_line
 from wgm.domain.events.roster import (
     BUTTON_LABELS,
     CHOICES,
@@ -137,8 +137,9 @@ async def _create(ctx: CommandContext, values: dict[str, Any]) -> InteractionRes
         created_by=ctx.user_id,
     )
     note = ""
-    if values.get("repeat") == "weekly":
-        event.series = weekly(event, ctx.settings.timezone, minutes)
+    every_weeks = EVERY_WEEKS.get(str(values.get("repeat")))
+    if every_weeks:
+        event.series = repeating(event, ctx.settings.timezone, minutes, every_weeks)
         note = f"\n{repeats_line(event.series)}"
     return await post_event(ctx, event, post_time(ctx).due(event), note)
 
@@ -522,7 +523,8 @@ SUBCOMMANDS = (
             _optional(
                 choice(
                     "repeat",
-                    "once (default), or weekly: the date and time are the first week",
+                    "once (default), weekly or bi-weekly (every 2 weeks), "
+                    "from this date and time",
                     REPEATS,
                 )
             ),
