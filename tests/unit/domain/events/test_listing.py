@@ -155,6 +155,34 @@ async def test_build_statics_buttons_match_the_page_numbers(
 
 
 @pytest.mark.anyio
+async def test_events_stay_listed_for_an_hour_after_the_start(
+    interact: Interact, wgm_command: MakeCommand, db_config: SQLAlchemyAsyncConfig
+) -> None:
+    now = datetime.now(UTC)
+    async with db_config.get_session() as session:
+        events = EventService(session=session)
+        for title, ago in (("Siege", 59), ("Riftstone", 61)):
+            starts_at = now - timedelta(minutes=ago)
+            await events.create(
+                Event(
+                    guild_id=GUILD_ID,
+                    title=title,
+                    starts_at=starts_at,
+                    closes_at=starts_at,
+                    created_by="1",
+                )
+            )
+        await session.commit()
+
+    reply = await interact(wgm_command("event list", roles=(ADMIN_ROLE_ID,)))
+
+    assert _content(reply).startswith("**1.** **Siege**")
+    assert "\nSign-ups closed <t:" in _content(reply)
+    assert "Riftstone" not in _content(reply)
+    assert _statics_labels(reply) == ["1 · Build statics"]
+
+
+@pytest.mark.anyio
 async def test_a_page_past_the_end_shows_the_last_one(
     interact: Interact,
     wgm_button: MakeButton,

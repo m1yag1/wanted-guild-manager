@@ -5,7 +5,7 @@ times, roster by role, the buttons and a tally.
 See https://discord.com/developers/docs/components/reference
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from wgm.db.models import Event, Signup, SignupStatus
@@ -33,6 +33,8 @@ BUTTON_STYLES = {"tentative": SECONDARY, "not_attending": DANGER}
 ACTION_ROW, TEXT, SEPARATOR, CONTAINER = 1, 10, 14, 17
 OPEN, CLOSED, CANCELLED = 0x3B82F6, 0x6B7280, 0xEF4444
 """The box's edge: blue while open, grey once closed, red when cancelled."""
+LISTED_AFTER_START = timedelta(hours=1)
+"""How long a started event stays listed, so its statics can still be built."""
 ROLE_HEADINGS = {"Tank": "🛡️ **Tanks", "Healer": "💚 **Healers", "DPS": "🗡️ **DPS"}
 
 
