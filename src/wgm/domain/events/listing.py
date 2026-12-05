@@ -1,4 +1,5 @@
-"""`/wgm event list`: upcoming events, a page at a time.
+"""`/wgm event list`: upcoming events, and ones that started in the last hour, a
+page at a time.
 
 A server can have many events planned, and a Discord message holds only 2,000
 characters, so the list shows a few events per page with Prev and Next
@@ -21,7 +22,13 @@ from wgm.domain.discord.schemas import (
     MessageFlags,
 )
 from wgm.domain.events.posting import waiting_line
-from wgm.domain.events.roster import closing_line, heading, reasons, tally
+from wgm.domain.events.roster import (
+    LISTED_AFTER_START,
+    closing_line,
+    heading,
+    reasons,
+    tally,
+)
 from wgm.domain.events.services import EventServices
 from wgm.domain.statics.buttons import build_buttons
 
@@ -85,13 +92,15 @@ def _nav(page: int, pages: int) -> dict[str, Any]:
 
 
 async def _read(ctx: CommandContext, page: int) -> OffsetPagination[Event]:
-    """A page of upcoming events; the last one if `page` is past the end,
-    such as after events were cancelled."""
+    """A page of upcoming events, and ones that started within
+    LISTED_AFTER_START so their statics can still be built; the last page if
+    `page` is past the end, such as after events were cancelled."""
     events = ctx.services(EventServices).events
+    since = ctx.now - LISTED_AFTER_START
 
     async def read(number: int) -> OffsetPagination[Event]:
         window = LimitOffset(limit=PER_PAGE, offset=number * PER_PAGE)
-        return await events.upcoming_page(ctx.guild_id, ctx.now, window)
+        return await events.upcoming_page(ctx.guild_id, since, window)
 
     result = await read(max(page, 0))
     if result.offset and not result.items:

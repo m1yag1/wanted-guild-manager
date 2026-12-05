@@ -170,6 +170,39 @@ async def test_events_whose_sign_ups_closed_come_first(
 
 
 @pytest.mark.anyio
+async def test_statics_can_be_built_until_an_hour_after_the_start(
+    interact: Interact,
+    wgm_command: MakeCommand,
+    api: FakeDiscordApi,
+    db_config: SQLAlchemyAsyncConfig,
+) -> None:
+    started = await _event(interact, wgm_command, api, **SIEGE)
+    too_late = await _event(
+        interact, wgm_command, api, **{**SIEGE, "title": "Riftstone"}
+    )
+    now = datetime.now(UTC)
+    async with db_config.get_session() as session:
+        events = EventService(session=session)
+        for event_id, ago in ((started, 59), (too_late, 61)):
+            event = await events.get(UUID(event_id))
+            event.starts_at = now - timedelta(minutes=ago)
+            event.closes_at = event.starts_at
+            await events.update(event, auto_commit=True)
+
+    suggested = await interact(
+        _typing(wgm_command("static build", event="", **ADMIN), "event")
+    )
+    built = await interact(wgm_command("static build", event=started, **ADMIN))
+    refused = await interact(wgm_command("static build", event=too_late, **ADMIN))
+
+    assert suggested["data"]["choices"] == [
+        {"name": "Siege night · started", "value": started}
+    ]
+    assert _content(built).startswith("Build the statics for **Siege night**.")
+    assert _content(refused).startswith("Pick an upcoming event that uses statics")
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize("public_url", [""])
 async def test_no_link_without_the_apps_address(
     interact: Interact, wgm_command: MakeCommand, api: FakeDiscordApi
