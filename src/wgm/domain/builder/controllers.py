@@ -31,6 +31,7 @@ from wgm.domain.builder.schemas import (
     SessionIn,
     StaticOut,
 )
+from wgm.domain.events.roster import signup_state
 from wgm.domain.events.services import EventServices
 from wgm.domain.statics.services import (
     SESSION_LIFETIME,
@@ -102,7 +103,7 @@ def _out(view: BoardView, now: datetime) -> BoardOut:
             title=event.title,
             type=event.type_name,
             starts_at=event.starts_at,
-            signups_open=(event.closes_at or event.starts_at) > now,
+            signups=signup_state(event, now),
         ),
         members=[
             MemberOut(
