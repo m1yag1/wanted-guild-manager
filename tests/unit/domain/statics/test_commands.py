@@ -170,6 +170,40 @@ async def test_events_whose_sign_ups_closed_come_first(
 
 
 @pytest.mark.anyio
+async def test_events_not_posted_yet_come_last(
+    interact: Interact,
+    wgm_command: MakeCommand,
+    api: FakeDiscordApi,
+    db_config: SQLAlchemyAsyncConfig,
+) -> None:
+    waiting = await _event(
+        interact,
+        wgm_command,
+        api,
+        **{**SIEGE, "title": "Boonstone", "date": "2099-12-04"},
+    )
+    posted = await _event(interact, wgm_command, api, **SIEGE)
+    async with db_config.get_session() as session:
+        events = EventService(session=session)
+        event = await events.get(UUID(waiting))
+        event.message_id = None
+        event.post_at = datetime.now(UTC) + timedelta(days=1)
+        await events.update(event, auto_commit=True)
+
+    suggested = await interact(
+        _typing(wgm_command("static build", event="", **ADMIN), "event")
+    )
+    built = await interact(wgm_command("static build", event=waiting, **ADMIN))
+
+    assert suggested["data"]["choices"] == [
+        {"name": "Siege night · sign-ups open", "value": posted},
+        {"name": "Boonstone · not posted yet", "value": waiting},
+    ]
+    assert "It isn't posted yet, so nobody can sign up." in _content(built)
+    assert "still open" not in _content(built)
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize("public_url", [""])
 async def test_no_link_without_the_apps_address(
     interact: Interact, wgm_command: MakeCommand, api: FakeDiscordApi

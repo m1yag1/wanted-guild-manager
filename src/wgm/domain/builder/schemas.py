@@ -4,6 +4,8 @@ from datetime import datetime
 
 import msgspec
 
+from wgm.domain.events.roster import SignupState
+
 
 class Camel(msgspec.Struct, rename="camel"):
     """JSON keys in camelCase, as the page's TypeScript uses."""
@@ -20,8 +22,8 @@ class EventOut(Camel):
     title: str
     type: str
     starts_at: datetime
-    signups_open: bool
-    """Sign-ups haven't closed yet, so the list may still change."""
+    signups: SignupState
+    """waiting (not posted yet), open (the list may still change) or closed."""
 
 
 class MemberOut(Camel):

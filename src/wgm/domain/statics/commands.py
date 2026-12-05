@@ -13,23 +13,34 @@ from wgm.domain.discord.schemas import (
     MessageFlags,
 )
 from wgm.domain.events.commands import EVENT_OPTION, check
+from wgm.domain.events.roster import SignupState, signup_state
 from wgm.domain.events.services import EventServices
 from wgm.domain.statics.buttons import uses_statics
 from wgm.domain.statics.services import LINK_LIFETIME, StaticServices
 
 ACTION_ROW, BUTTON, LINK = 1, 2, 5
 NOT_FOUND = "Pick an upcoming event that uses statics from the list as you type."
+LABELS = {
+    SignupState.CLOSED: "sign-ups closed",
+    SignupState.OPEN: "sign-ups open",
+    SignupState.WAITING: "not posted yet",
+}
+"""Autocomplete labels, in the order the events are listed."""
+ORDER = list(LABELS)
+NOTES = {
+    SignupState.CLOSED: "",
+    SignupState.OPEN: "\nSign-ups are still open, so the list may change.",
+    SignupState.WAITING: "\nIt isn't posted yet, so nobody can sign up.",
+}
 
 
 async def _buildable(ctx: CommandContext) -> list[Event]:
-    """Upcoming events that use statics, those whose sign-ups closed first."""
+    """Upcoming events that use statics: closed first, then open, then waiting."""
     events = ctx.services(EventServices).events
     found = [e for e in await events.upcoming(ctx.guild_id, ctx.now) if uses_statics(e)]
-    return sorted(found, key=lambda e: (not _closed(e, ctx), e.starts_at))
-
-
-def _closed(event: Event, ctx: CommandContext) -> bool:
-    return (event.closes_at or event.starts_at) <= ctx.now
+    return sorted(
+        found, key=lambda e: (ORDER.index(signup_state(e, ctx.now)), e.starts_at)
+    )
 
 
 async def suggest(
@@ -38,7 +49,7 @@ async def suggest(
     """Events to build statics for, as the admin types."""
     return [
         (
-            f"{e.title} · {'sign-ups closed' if _closed(e, ctx) else 'sign-ups open'}",
+            f"{e.title} · {LABELS[signup_state(e, ctx.now)]}",
             str(e.id),
         )
         for e in await _buildable(ctx)
@@ -60,11 +71,7 @@ async def builder_link(ctx: CommandContext, event_id: str) -> InteractionRespons
         ctx.guild_id, ctx.user_id, event.id, ctx.now
     )
     minutes = int(LINK_LIFETIME.total_seconds() // 60)
-    note = (
-        ""
-        if _closed(event, ctx)
-        else "\nSign-ups are still open, so the list may change."
-    )
+    note = NOTES[signup_state(event, ctx.now)]
     return InteractionResponse(
         type=InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
         data=MessageData(
