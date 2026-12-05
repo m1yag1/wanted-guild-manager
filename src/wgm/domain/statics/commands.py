@@ -13,7 +13,7 @@ from wgm.domain.discord.schemas import (
     MessageFlags,
 )
 from wgm.domain.events.commands import EVENT_OPTION, check
-from wgm.domain.events.roster import SignupState, signup_state
+from wgm.domain.events.roster import LISTED_AFTER_START, SignupState, signup_state
 from wgm.domain.events.services import EventServices
 from wgm.domain.statics.buttons import uses_statics
 from wgm.domain.statics.services import LINK_LIFETIME, StaticServices
@@ -35,12 +35,20 @@ NOTES = {
 
 
 async def _buildable(ctx: CommandContext) -> list[Event]:
-    """Upcoming events that use statics: closed first, then open, then waiting."""
+    """Events that use statics, from an hour after their start: closed first,
+    then open, then waiting."""
     events = ctx.services(EventServices).events
-    found = [e for e in await events.upcoming(ctx.guild_id, ctx.now) if uses_statics(e)]
+    since = ctx.now - LISTED_AFTER_START
+    found = [e for e in await events.upcoming(ctx.guild_id, since) if uses_statics(e)]
     return sorted(
         found, key=lambda e: (ORDER.index(signup_state(e, ctx.now)), e.starts_at)
     )
+
+
+def _label(event: Event, ctx: CommandContext) -> str:
+    if event.starts_at <= ctx.now:
+        return "started"
+    return LABELS[signup_state(event, ctx.now)]
 
 
 async def suggest(
@@ -48,10 +56,7 @@ async def suggest(
 ) -> list[tuple[str, str]]:
     """Events to build statics for, as the admin types."""
     return [
-        (
-            f"{e.title} · {LABELS[signup_state(e, ctx.now)]}",
-            str(e.id),
-        )
+        (f"{e.title} · {_label(e, ctx)}", str(e.id))
         for e in await _buildable(ctx)
         if typed.strip().casefold() in e.title.casefold()
     ]
