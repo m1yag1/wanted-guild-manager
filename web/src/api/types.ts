@@ -20,7 +20,14 @@ export interface Static {
   locked: boolean;
 }
 export interface Board {
-  event: { id: string; title: string; type: string; startsAt: string; signupsOpen: boolean };
+  event: {
+    id: string;
+    title: string;
+    type: string;
+    startsAt: string;
+    /** waiting: not posted yet, so nobody can sign up. */
+    signups: "waiting" | "open" | "closed";
+  };
   members: Member[];
   statics: Static[];
   version: number;

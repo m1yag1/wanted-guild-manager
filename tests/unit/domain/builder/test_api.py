@@ -107,7 +107,7 @@ async def test_a_link_signs_in_and_shows_the_board(
         "title": "Siege night",
         "type": "Siege",
         "startsAt": "2099-12-06T01:00:00Z",
-        "signupsOpen": True,
+        "signups": "open",
     }
     assert board["members"][0] == {
         "userId": "1",

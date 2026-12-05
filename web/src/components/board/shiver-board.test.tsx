@@ -186,11 +186,19 @@ describe("Shiver board interactions", () => {
   it("notes when sign-ups are still open", async () => {
     const api = new FakeApi();
     const b = await api.getBoard("x");
-    await start(new FakeApi({ ...b, event: { ...b.event, signupsOpen: true } }));
+    await start(new FakeApi({ ...b, event: { ...b.event, signups: "open" } }));
 
     expect(
       screen.getByText("Sign-ups are still open, so the list may change."),
     ).toBeInTheDocument();
+  });
+
+  it("notes when the event isn't posted yet", async () => {
+    const api = new FakeApi();
+    const b = await api.getBoard("x");
+    await start(new FakeApi({ ...b, event: { ...b.event, signups: "waiting" } }));
+
+    expect(screen.getByText("Not posted yet, so nobody can sign up.")).toBeInTheDocument();
   });
 
   it("shows the server's reason when the board can't load", async () => {

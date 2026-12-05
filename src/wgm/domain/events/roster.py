@@ -6,6 +6,7 @@ See https://discord.com/developers/docs/components/reference
 """
 
 from datetime import datetime
+from enum import StrEnum
 from typing import Any
 
 from wgm.db.models import Event, Signup, SignupStatus
@@ -50,6 +51,22 @@ def closes(event: Event) -> datetime:
 def is_closed(event: Event, now: datetime) -> bool:
     """Whether members can no longer change their answer."""
     return now >= closes(event)
+
+
+class SignupState(StrEnum):
+    """Whether members can sign up for an event."""
+
+    WAITING = "waiting"
+    """Not posted yet, so nobody can sign up."""
+    OPEN = "open"
+    CLOSED = "closed"
+
+
+def signup_state(event: Event, now: datetime) -> SignupState:
+    """Waiting until posted, then open until sign-ups close."""
+    if event.waiting:
+        return SignupState.WAITING
+    return SignupState.CLOSED if is_closed(event, now) else SignupState.OPEN
 
 
 def closing_line(event: Event, now: datetime) -> str:

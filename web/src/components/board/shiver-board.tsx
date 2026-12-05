@@ -547,10 +547,12 @@ export function ShiverBoard({ checkEveryMs }: { checkEveryMs?: number } = {}) {
               {board.members.filter((m) => !m.withdrawn).length} signed up
             </span>
           </div>
-          {board.event.signupsOpen && (
+          {board.event.signups !== "closed" && (
             <p className="mt-3 flex items-center gap-2 text-xs text-warning">
               <Clock3 size={13} />
-              Sign-ups are still open, so the list may change.
+              {board.event.signups === "waiting"
+                ? "Not posted yet, so nobody can sign up."
+                : "Sign-ups are still open, so the list may change."}
             </p>
           )}
         </section>
